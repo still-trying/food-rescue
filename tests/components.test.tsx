@@ -129,6 +129,12 @@ describe('React component rendering', () => {
     assert.ok(lightHtml.includes('fr-nav-rim'))
     assert.ok(lightHtml.includes('fr-nav-island'))
     assert.ok(lightHtml.includes('fr-tilt-card'))
+    assert.ok(lightHtml.includes('fr-3d-cube'))
+    assert.ok(lightHtml.includes('fr-3d-backplate'))
+    assert.ok(lightHtml.includes('fr-3d-floor-grid'))
+    assert.ok(lightHtml.includes('fr-3d-pedestal'))
+    assert.ok(lightHtml.includes('01 Post'))
+    assert.ok(lightHtml.includes('04 Handoff'))
     assert.ok(lightHtml.includes('Live Board'))
     assert.ok(lightHtml.includes('Switch to dark mode'))
     assert.ok(lightHtml.includes('Login'))
@@ -139,6 +145,7 @@ describe('React component rendering', () => {
       <LandingPage onOpenAuth={() => {}} theme="dark" onToggleTheme={() => {}} />
     )
     assert.ok(darkHtml.includes('fr-nav-rim'))
+    assert.ok(darkHtml.includes('fr-3d-cube'))
     assert.ok(darkHtml.includes('Switch to light mode'))
   })
 

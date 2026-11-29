@@ -1,5 +1,6 @@
 import type { Theme } from '../hooks/useTheme'
 import AmbientBackground from './AmbientBackground'
+import Landing3DShowcase, { Landing3DCube } from './Landing3DShowcase'
 import ThemeToggle from './ThemeToggle'
 
 type Props = {
@@ -241,7 +242,7 @@ export default function LandingPage({
               {DONOR_GROUPS.map((group) => (
                 <span
                   key={group}
-                  className="rounded-full border border-slate-200/90 bg-white/75 px-3 py-1 text-xs font-medium text-slate-700 backdrop-blur-xs dark:border-emerald-500/20 dark:bg-emerald-950/50 dark:text-slate-300"
+                  className="fr-3d-keycap rounded-full border border-slate-200/90 bg-white/85 px-3 py-1 text-xs font-medium text-slate-700 backdrop-blur-xs dark:border-emerald-500/25 dark:bg-emerald-950/65 dark:text-slate-200"
                 >
                   {group}
                 </span>
@@ -249,86 +250,9 @@ export default function LandingPage({
             </div>
           </div>
 
-          {/* 3D Perspective Card Stack */}
-          <div className="fr-perspective-stage lg:col-span-6">
-            <div className="relative mx-auto max-w-md lg:max-w-none">
-              {/* Soft 3D halo behind the tilted card */}
-              <div
-                className="pointer-events-none absolute -inset-4 rounded-3xl bg-gradient-to-tr from-emerald-400/25 via-teal-300/20 to-amber-300/25 blur-2xl dark:from-emerald-500/20 dark:via-teal-500/10 dark:to-amber-500/15"
-                aria-hidden="true"
-              />
-
-              <div className="fr-tilt-card fr-surface-3d relative rounded-3xl border border-white/80 p-6 sm:p-7 dark:border-emerald-400/25">
-                <div className="fr-depth-layer-1 flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 dark:border-emerald-500/35 dark:bg-emerald-950/80 dark:text-emerald-300">
-                    ● Live Rescue Flow Preview
-                  </span>
-                  <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 dark:border-amber-500/35 dark:bg-amber-950/80 dark:text-amber-300">
-                    ⚡ Priority Window
-                  </span>
-                </div>
-
-                {/* Inner elevated card */}
-                <div className="fr-depth-layer-2 mt-5 rounded-2xl border border-slate-200/80 bg-white/90 p-5 shadow-md dark:border-emerald-500/20 dark:bg-[#0c1914]/90">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                        🍛 Cooked Meals · Vegetarian
-                      </p>
-                      <h2 className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-50">
-                        Fresh Surplus Meal Trays
-                      </h2>
-                      <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">
-                        📍 Broad area shown publicly until claimed
-                      </p>
-                    </div>
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-2xl text-white shadow-md">
-                      🍱
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/70 dark:text-emerald-300">
-                      🌱 Vegetarian
-                    </span>
-                    <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800 dark:border-sky-500/30 dark:bg-sky-950/70 dark:text-sky-300">
-                      🔥 Keep Hot
-                    </span>
-                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/70 dark:text-amber-300">
-                      ⚠️ Allergen Tags
-                    </span>
-                  </div>
-                </div>
-
-                {/* Lifecycle steps inside the 3D card */}
-                <div className="fr-depth-layer-1 mt-5 grid grid-cols-3 gap-2.5">
-                  <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 text-center dark:border-emerald-500/20 dark:bg-emerald-950/50">
-                    <p className="text-xs font-bold text-green-700 dark:text-emerald-300">
-                      1. Claim
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                      Atomic lock
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 text-center dark:border-emerald-500/20 dark:bg-emerald-950/50">
-                    <p className="text-xs font-bold text-blue-700 dark:text-sky-300">
-                      2. Chat
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                      Private address
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 text-center dark:border-emerald-500/20 dark:bg-emerald-950/50">
-                    <p className="text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                      3. PIN
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                      4-digit handoff
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
+          {/* Interactive 3D Perspective Stage */}
+          <div className="lg:col-span-6">
+            <Landing3DShowcase />
           </div>
         </section>
 
@@ -358,16 +282,16 @@ export default function LandingPage({
             {WORKFLOW_STEPS.map((item) => (
               <div
                 key={item.step}
-                className={`fr-surface-3d fr-feature-3d rounded-2xl border p-6 ${item.accent}`}
+                className={`fr-surface-3d fr-feature-3d fr-3d-slab rounded-2xl border p-6 ${item.accent}`}
               >
                 <div className="flex items-center justify-between">
                   <span
-                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-50 text-2xl shadow-xs dark:bg-emerald-950/80"
+                    className="fr-3d-pedestal flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-white to-emerald-50 text-2xl dark:border-emerald-500/35 dark:from-emerald-900/70 dark:to-emerald-950/90"
                     aria-hidden="true"
                   >
                     {item.icon}
                   </span>
-                  <span className="text-xs font-bold tracking-widest text-slate-400 dark:text-slate-500">
+                  <span className="fr-3d-keycap rounded-lg border border-slate-200/80 bg-white/90 px-2.5 py-1 text-[11px] font-bold tracking-widest text-slate-500 dark:border-emerald-500/25 dark:bg-emerald-950/80 dark:text-emerald-300">
                     STEP {item.step}
                   </span>
                 </div>
@@ -404,15 +328,15 @@ export default function LandingPage({
             {PLATFORM_PILLARS.map((pillar) => (
               <article
                 key={pillar.title}
-                className="fr-surface-3d fr-feature-3d rounded-2xl border border-slate-200/80 p-6 dark:border-emerald-500/20"
+                className="fr-surface-3d fr-feature-3d fr-3d-slab rounded-2xl border border-slate-200/80 border-b-emerald-200/80 p-6 dark:border-emerald-500/20 dark:border-b-emerald-500/35"
               >
                 <div
-                  className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-2xl shadow-xs dark:bg-emerald-950/80"
+                  className="fr-3d-pedestal inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-white to-emerald-50 text-2xl dark:border-emerald-500/35 dark:from-emerald-900/70 dark:to-emerald-950/90"
                   aria-hidden="true"
                 >
                   {pillar.icon}
                 </div>
-                <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-slate-50">
+                <h3 className="mt-5 text-lg font-bold text-slate-900 dark:text-slate-50">
                   {pillar.title}
                 </h3>
                 <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
@@ -423,35 +347,50 @@ export default function LandingPage({
           </div>
         </section>
 
-        {/* Bottom CTA Card */}
+        {/* Bottom 3D CTA Card */}
         <section id="get-started" className="mt-20 scroll-mt-24">
-          <div className="fr-surface-3d relative overflow-hidden rounded-3xl border border-emerald-200/90 p-8 sm:p-10 dark:border-emerald-500/25">
-            <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-              <div className="max-w-xl">
-                <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-50">
-                  Ready to share or rescue food nearby?
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600 sm:text-base dark:text-slate-300">
-                  Sign up to post surplus listings or claim available food on
-                  the live community board.
-                </p>
-              </div>
+          <div className="fr-nav-rim rounded-3xl p-[1px]">
+            <div className="fr-surface-3d fr-3d-slab relative overflow-hidden rounded-[23px] border border-emerald-200/80 p-8 sm:p-10 dark:border-emerald-500/25">
+              <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+                <div className="max-w-xl">
+                  <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-50">
+                    Ready to share or rescue food nearby?
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-600 sm:text-base dark:text-slate-300">
+                    Sign up to post surplus listings or claim available food on
+                    the live community board.
+                  </p>
 
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() => onOpenAuth('signup')}
-                  className="fr-btn-3d rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white hover:bg-green-700 sm:text-base dark:bg-emerald-600 dark:hover:bg-emerald-500"
-                >
-                  Sign Up
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenAuth('login')}
-                  className="rounded-xl border border-slate-300 bg-white/90 px-6 py-3 text-sm font-semibold text-slate-800 shadow-xs transition hover:-translate-y-0.5 hover:bg-white sm:text-base dark:border-emerald-500/25 dark:bg-emerald-950/70 dark:text-slate-100 dark:hover:bg-emerald-900/70"
-                >
-                  Login
-                </button>
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onOpenAuth('signup')}
+                      className="fr-btn-3d rounded-xl bg-gradient-to-r from-green-600 via-emerald-600 to-teal-600 px-6 py-3 text-sm font-semibold text-white hover:from-green-500 hover:via-emerald-500 hover:to-teal-500 sm:text-base dark:from-emerald-500 dark:via-emerald-600 dark:to-teal-500"
+                    >
+                      Sign Up →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenAuth('login')}
+                      className="fr-3d-keycap rounded-xl border border-slate-300 bg-white/90 px-6 py-3 text-sm font-semibold text-slate-800 transition hover:-translate-y-0.5 hover:bg-white sm:text-base dark:border-emerald-500/30 dark:bg-emerald-950/75 dark:text-slate-100 dark:hover:bg-emerald-900/75"
+                    >
+                      Login
+                    </button>
+                  </div>
+                </div>
+
+                {/* Decorative 3D Cube + Elevated Badge Cluster */}
+                <div className="hidden items-center gap-6 pr-2 md:flex" aria-hidden="true">
+                  <div className="fr-3d-pedestal rounded-2xl border border-emerald-200/80 bg-white/90 px-4 py-3 text-right dark:border-emerald-500/30 dark:bg-emerald-950/80">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                      RLS + PIN Verified
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-slate-50">
+                      Ready in Seconds
+                    </p>
+                  </div>
+                  <Landing3DCube icon="♻️" />
+                </div>
               </div>
             </div>
           </div>
