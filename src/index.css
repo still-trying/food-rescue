@@ -39,32 +39,54 @@
     0 10px 30px -14px rgba(0, 0, 0, 0.75);
 }
 
+.fr-nav-rim {
+  background: linear-gradient(
+    120deg,
+    rgba(16, 185, 129, 0.45) 0%,
+    rgba(20, 184, 166, 0.35) 50%,
+    rgba(245, 158, 11, 0.4) 100%
+  );
+  box-shadow:
+    0 16px 38px -14px rgba(15, 70, 40, 0.24),
+    0 4px 12px -4px rgba(15, 23, 42, 0.08);
+}
+
+.dark .fr-nav-rim {
+  background: linear-gradient(
+    120deg,
+    rgba(52, 211, 153, 0.42) 0%,
+    rgba(45, 212, 191, 0.28) 50%,
+    rgba(251, 191, 36, 0.28) 100%
+  );
+  box-shadow:
+    0 18px 44px -12px rgba(0, 0, 0, 0.85),
+    0 0 34px -10px rgba(16, 185, 129, 0.34);
+}
+
 .fr-nav-island {
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(246, 252, 248, 0.84) 100%
+    135deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(236, 253, 245, 0.9) 55%,
+    rgba(255, 251, 235, 0.88) 100%
   );
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -1px 0 rgba(16, 185, 129, 0.12),
-    0 10px 30px -10px rgba(15, 65, 38, 0.16),
-    0 2px 8px -2px rgba(15, 23, 42, 0.06);
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(16, 185, 129, 0.16);
 }
 
 .dark .fr-nav-island {
   background: linear-gradient(
-    180deg,
-    rgba(18, 34, 27, 0.9) 0%,
-    rgba(10, 20, 16, 0.86) 100%
+    135deg,
+    rgba(16, 36, 28, 0.93) 0%,
+    rgba(10, 24, 19, 0.91) 55%,
+    rgba(20, 29, 23, 0.9) 100%
   );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    inset 0 -1px 0 rgba(52, 211, 153, 0.14),
-    0 14px 36px -10px rgba(0, 0, 0, 0.75),
-    0 0 28px -12px rgba(16, 185, 129, 0.25);
+    inset 0 1px 0 rgba(167, 243, 208, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45);
 }
 
 .fr-surface-3d {
@@ -355,6 +377,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .fr-animate-float,
   .fr-animate-float-reverse {
     animation: none;

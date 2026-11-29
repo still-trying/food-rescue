@@ -117,19 +117,29 @@ describe('React component rendering', () => {
     assert.ok(signupHtml.includes('Back to Home'))
   })
 
-  it('renders LandingPage with project overview, 3D showcase, and login/signup CTAs without testimonials', () => {
-    const html = renderToStaticMarkup(
+  it('renders LandingPage with project overview, 3D header/showcase in light and dark modes, and no testimonials', () => {
+    const lightHtml = renderToStaticMarkup(
       <LandingPage onOpenAuth={() => {}} theme="light" onToggleTheme={() => {}} />
     )
-    assert.ok(html.includes('Rescue good food before it'))
-    assert.ok(html.includes('How It Works'))
-    assert.ok(html.includes('Privacy-First Architecture'))
-    assert.ok(html.includes('fr-nav-island'))
-    assert.ok(html.includes('fr-tilt-card'))
-    assert.ok(html.includes('Live Board'))
-    assert.ok(html.includes('Login'))
-    assert.ok(html.includes('Sign Up'))
-    assert.ok(!html.toLowerCase().includes('testimonial'))
+    assert.ok(lightHtml.includes('Rescue good food before it'))
+    assert.ok(lightHtml.includes('How It Works'))
+    assert.ok(lightHtml.includes('Safety &amp; Privacy'))
+    assert.ok(lightHtml.includes('Get Started'))
+    assert.ok(lightHtml.includes('Privacy-First Architecture'))
+    assert.ok(lightHtml.includes('fr-nav-rim'))
+    assert.ok(lightHtml.includes('fr-nav-island'))
+    assert.ok(lightHtml.includes('fr-tilt-card'))
+    assert.ok(lightHtml.includes('Live Board'))
+    assert.ok(lightHtml.includes('Switch to dark mode'))
+    assert.ok(lightHtml.includes('Login'))
+    assert.ok(lightHtml.includes('Sign Up'))
+    assert.ok(!lightHtml.toLowerCase().includes('testimonial'))
+
+    const darkHtml = renderToStaticMarkup(
+      <LandingPage onOpenAuth={() => {}} theme="dark" onToggleTheme={() => {}} />
+    )
+    assert.ok(darkHtml.includes('fr-nav-rim'))
+    assert.ok(darkHtml.includes('Switch to light mode'))
   })
 
   it('renders ListingStatusBadge states and PrivateContactBox tel sanitization', () => {

@@ -88,79 +88,107 @@ export default function LandingPage({
 
       {/* Floating 3D Glass Navigation */}
       <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6 sm:pt-4">
-        <div className="fr-nav-island mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-2xl border border-emerald-200/75 px-3.5 py-2.5 transition-all sm:px-5 sm:py-3 dark:border-emerald-500/25">
-          <a
-            href="#top"
-            className="group flex items-center gap-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-          >
-            <div className="relative overflow-hidden rounded-xl bg-[#faf8f5] p-1 shadow-sm ring-1 ring-emerald-900/10 transition-transform duration-200 group-hover:scale-105 dark:ring-emerald-400/25">
-              <img
-                src="/logo.jpg"
-                alt="Food Rescue logo"
-                className="h-9 w-auto rounded-lg object-contain sm:h-10"
-                width={110}
-                height={40}
-              />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="bg-gradient-to-r from-slate-900 via-emerald-900 to-green-700 bg-clip-text text-base font-extrabold tracking-tight text-transparent sm:text-lg dark:from-white dark:via-emerald-200 dark:to-teal-300">
-                  Food Rescue
-                </p>
-                <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 sm:inline-flex dark:border-emerald-500/30 dark:bg-emerald-950/80 dark:text-emerald-300">
-                  Live Board
-                </span>
+        <div className="fr-nav-rim mx-auto max-w-6xl rounded-2xl p-[1px]">
+          <div className="fr-nav-island relative flex items-center justify-between gap-3 overflow-hidden rounded-[15px] px-3.5 py-2.5 transition-all sm:gap-4 sm:px-5 sm:py-3">
+            {/* Subtle top prism sheen */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-emerald-400/75 to-transparent dark:via-emerald-300/60"
+            />
+
+            <a
+              href="#top"
+              className="group flex items-center gap-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+            >
+              <div className="rounded-xl bg-gradient-to-br from-emerald-400/80 via-teal-400/70 to-amber-300/80 p-[1.5px] shadow-sm transition-transform duration-200 group-hover:scale-105 dark:from-emerald-400/60 dark:via-teal-400/50 dark:to-amber-300/50">
+                <div className="overflow-hidden rounded-[10px] bg-[#faf8f5] p-1 dark:bg-[#0d1b15]">
+                  <img
+                    src="/logo.jpg"
+                    alt="Food Rescue logo"
+                    className="h-9 w-auto rounded-md object-contain sm:h-10"
+                    width={110}
+                    height={40}
+                  />
+                </div>
               </div>
-              <p className="hidden text-[11px] font-medium text-slate-500 sm:block dark:text-slate-400">
-                Share Food • Reduce Waste • Nourish Lives
-              </p>
+
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="bg-gradient-to-r from-slate-900 via-emerald-800 to-green-700 bg-clip-text text-base font-extrabold tracking-tight text-transparent sm:text-lg dark:from-white dark:via-emerald-200 dark:to-teal-300">
+                    Food Rescue
+                  </p>
+                  <span className="hidden items-center gap-1.5 rounded-full border border-emerald-300/80 bg-emerald-50/90 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 shadow-2xs sm:inline-flex dark:border-emerald-400/30 dark:bg-emerald-950/90 dark:text-emerald-300">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.85)]"
+                      aria-hidden="true"
+                    />
+                    Live Board
+                  </span>
+                </div>
+                <p className="hidden text-[11px] font-medium text-slate-600 sm:block dark:text-slate-300/80">
+                  Share Food • Reduce Waste • Nourish Lives
+                </p>
+              </div>
+            </a>
+
+            <nav
+              aria-label="Landing sections"
+              className="hidden items-center gap-1 rounded-xl border border-emerald-200/70 bg-white/75 p-1 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur-sm md:flex dark:border-emerald-500/20 dark:bg-[#08130f]/75 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]"
+            >
+              <a
+                href="#how-it-works"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-800 hover:shadow-2xs dark:text-slate-200 dark:hover:bg-emerald-900/60 dark:hover:text-emerald-200"
+              >
+                <span aria-hidden="true" className="text-emerald-600 dark:text-emerald-400">
+                  ✦
+                </span>
+                How It Works
+              </a>
+              <a
+                href="#safety-privacy"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-800 hover:shadow-2xs dark:text-slate-200 dark:hover:bg-emerald-900/60 dark:hover:text-emerald-200"
+              >
+                <span aria-hidden="true" className="text-teal-600 dark:text-teal-400">
+                  🛡️
+                </span>
+                Safety &amp; Privacy
+              </a>
+              <a
+                href="#get-started"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-800 hover:shadow-2xs dark:text-slate-200 dark:hover:bg-emerald-900/60 dark:hover:text-emerald-200"
+              >
+                <span aria-hidden="true" className="text-amber-600 dark:text-amber-400">
+                  ⚡
+                </span>
+                Get Started
+              </a>
+            </nav>
+
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              {onToggleTheme && (
+                <ThemeToggle
+                  theme={theme}
+                  onToggle={onToggleTheme}
+                  size="sm"
+                />
+              )}
+
+              <button
+                type="button"
+                onClick={() => onOpenAuth('login')}
+                className="rounded-xl border border-emerald-200/90 bg-white/95 px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-[inset_0_1px_0_rgba(255,255,255,1),inset_0_-1px_0_rgba(15,23,42,0.05),0_3px_10px_-3px_rgba(15,23,42,0.12)] transition hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-50/70 hover:text-emerald-900 active:translate-y-0 sm:px-4 dark:border-emerald-400/25 dark:bg-emerald-950/80 dark:text-slate-100 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1),inset_0_-1px_0_rgba(0,0,0,0.4),0_4px_14px_-4px_rgba(0,0,0,0.65)] dark:hover:border-emerald-400/50 dark:hover:bg-emerald-900/80 dark:hover:text-white"
+              >
+                Login
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenAuth('signup')}
+                className="fr-btn-3d rounded-xl bg-gradient-to-r from-green-600 via-emerald-600 to-teal-600 px-4 py-2 text-sm font-semibold text-white hover:from-green-500 hover:via-emerald-500 hover:to-teal-500 sm:px-5 dark:from-emerald-500 dark:via-emerald-600 dark:to-teal-500 dark:hover:from-emerald-400 dark:hover:via-emerald-500 dark:hover:to-teal-400"
+              >
+                Sign Up →
+              </button>
             </div>
-          </a>
-
-          <nav
-            aria-label="Landing sections"
-            className="hidden items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1 md:flex dark:border-emerald-500/15 dark:bg-emerald-950/50"
-          >
-            <a
-              href="#how-it-works"
-              className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-emerald-700 hover:shadow-xs dark:text-slate-300 dark:hover:bg-emerald-900/60 dark:hover:text-emerald-200"
-            >
-              How It Works
-            </a>
-            <a
-              href="#safety-privacy"
-              className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-emerald-700 hover:shadow-xs dark:text-slate-300 dark:hover:bg-emerald-900/60 dark:hover:text-emerald-200"
-            >
-              Safety &amp; Privacy
-            </a>
-            <a
-              href="#get-started"
-              className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-emerald-700 hover:shadow-xs dark:text-slate-300 dark:hover:bg-emerald-900/60 dark:hover:text-emerald-200"
-            >
-              Get Started
-            </a>
-          </nav>
-
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            {onToggleTheme && (
-              <ThemeToggle theme={theme} onToggle={onToggleTheme} compact />
-            )}
-
-            <button
-              type="button"
-              onClick={() => onOpenAuth('login')}
-              className="rounded-xl border border-slate-300/90 bg-white/90 px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_6px_-2px_rgba(15,23,42,0.12)] transition hover:-translate-y-0.5 hover:border-emerald-400/60 hover:bg-white hover:text-emerald-800 active:translate-y-0 sm:px-4 dark:border-emerald-500/25 dark:bg-emerald-950/70 dark:text-slate-100 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_12px_-4px_rgba(0,0,0,0.5)] dark:hover:border-emerald-400/45 dark:hover:bg-emerald-900/70"
-            >
-              Login
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenAuth('signup')}
-              className="fr-btn-3d rounded-xl bg-gradient-to-r from-green-600 via-emerald-600 to-teal-600 px-4 py-2 text-sm font-semibold text-white hover:from-green-500 hover:via-emerald-500 hover:to-teal-500 sm:px-5 dark:from-emerald-600 dark:to-teal-600 dark:hover:from-emerald-500 dark:hover:to-teal-500"
-            >
-              Sign Up →
-            </button>
           </div>
         </div>
       </header>
