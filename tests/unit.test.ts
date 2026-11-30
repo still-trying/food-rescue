@@ -249,6 +249,10 @@ describe('smartRescue & impact analytics', () => {
     assert.ok(pii.includes('an email address'))
     assert.ok(pii.includes('a flat/house/plot number'))
     assert.deepEqual(detectPublicPiiLeak('Gomti Nagar, Lucknow'), [])
+    assert.deepEqual(
+      detectPublicPiiLeak('Fresh meals prepared on 2026-11-25 at 10:30'),
+      []
+    )
   })
 
   it('computes community and personal impact metrics', () => {

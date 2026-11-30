@@ -436,6 +436,20 @@ export function useListings({
                 return updated
               })
 
+              if (
+                updatedListing.status === 'available' &&
+                updatedListing.posted_by !== currentUser
+              ) {
+                setPickupDetailsById((prev) => {
+                  if (!(updatedListing.id in prev)) {
+                    return prev
+                  }
+                  const next = { ...prev }
+                  delete next[updatedListing.id]
+                  return next
+                })
+              }
+
               return
             }
 
@@ -565,6 +579,20 @@ export function useListings({
         listingsRef.current = next
         return next
       })
+
+      if (
+        updatedListing.status === 'available' &&
+        updatedListing.posted_by !== currentUserIdRef.current
+      ) {
+        setPickupDetailsById((prev) => {
+          if (!(updatedListing.id in prev)) {
+            return prev
+          }
+          const next = { ...prev }
+          delete next[updatedListing.id]
+          return next
+        })
+      }
     },
     [recordRealtimeChange]
   )

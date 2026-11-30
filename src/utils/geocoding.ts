@@ -105,7 +105,12 @@ function isValidCoordinates(
   )
 }
 
-async function geocodeViaEdgeProxy(query: string): Promise<Coordinates | null> {
+type ProxyGeocodeResult =
+  | { status: 'found'; coordinates: Coordinates }
+  | { status: 'not_found' }
+  | { status: 'unavailable' }
+
+async function geocodeViaEdgeProxy(query: string): Promise<ProxyGeocodeResult> {
   const { supabase } = await import('../lib/supabase')
   const { data, error } = await supabase.functions.invoke<Partial<Coordinates>>(
     'geocode-area',
@@ -114,25 +119,34 @@ async function geocodeViaEdgeProxy(query: string): Promise<Coordinates | null> {
     }
   )
 
-  if (error || !data) {
-    return null
+  if (error) {
+    const httpStatus = (error as { context?: { status?: number } }).context
+      ?.status
+    if (httpStatus === 400 || httpStatus === 404 || httpStatus === 429) {
+      return { status: 'not_found' }
+    }
+    return { status: 'unavailable' }
   }
 
   if (
+    data &&
     typeof data.latitude === 'number' &&
     typeof data.longitude === 'number' &&
     isValidCoordinates(data.latitude, data.longitude)
   ) {
-    return { latitude: data.latitude, longitude: data.longitude }
+    return {
+      status: 'found',
+      coordinates: { latitude: data.latitude, longitude: data.longitude },
+    }
   }
 
-  return null
+  return { status: 'not_found' }
 }
 
 /**
  * Resolve a broad pickup area string into approximate coordinates.
  * Routes through the `geocode-area` Edge Function when VITE_USE_GEOCODE_PROXY=true,
- * falling back to Nominatim when direct geocoding is configured.
+ * falling back to Nominatim when direct geocoding is configured or the proxy is unavailable.
  */
 export async function geocodeLocation(location: string): Promise<Coordinates | null> {
   const trimmedLocation = location.trim()
@@ -158,9 +172,12 @@ export async function geocodeLocation(location: string): Promise<Coordinates | n
 
   if (env?.VITE_USE_GEOCODE_PROXY === 'true') {
     const proxied = await geocodeViaEdgeProxy(query)
-    if (proxied) {
-      writeCachedCoordinates(cacheKey, proxied)
-      return proxied
+    if (proxied.status === 'found') {
+      writeCachedCoordinates(cacheKey, proxied.coordinates)
+      return proxied.coordinates
+    }
+    if (proxied.status === 'not_found') {
+      return null
     }
   }
 

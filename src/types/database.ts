@@ -56,7 +56,6 @@ export type Database = {
           contact_phone: string | null
           pickup_latitude: number | null
           pickup_longitude: number | null
-          pickup_pin?: string | null
         }
         Insert: {
           listing_id: string
@@ -243,6 +242,14 @@ export type Database = {
           p_pin: string
         }
         Returns: Listing | null
+      }
+      check_edge_rate_limit: {
+        Args: {
+          p_action: string
+          p_limit: number
+          p_window_seconds: number
+        }
+        Returns: boolean
       }
     }
   }

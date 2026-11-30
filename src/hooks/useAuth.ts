@@ -160,13 +160,17 @@ export function useAuth({ onSignedOut, onError }: UseAuthOptions) {
     }
   }, [onError])
 
+  const dismissPasswordRecovery = useCallback(() => {
+    setPasswordRecoveryOpen(false)
+  }, [])
+
   return {
     userId,
     userEmail,
     loading,
     loggingOut,
     passwordRecoveryOpen,
-    dismissPasswordRecovery: () => setPasswordRecoveryOpen(false),
+    dismissPasswordRecovery,
     handleLogout,
     handleAuthenticated,
   }

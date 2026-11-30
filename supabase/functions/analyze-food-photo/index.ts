@@ -59,6 +59,25 @@ Deno.serve(async (req: Request) => {
       })
     }
 
+    const { data: allowed, error: rateError } = await userClient.rpc(
+      'check_edge_rate_limit',
+      {
+        p_action: 'analyze_food_photo',
+        p_limit: 15,
+        p_window_seconds: 3600,
+      }
+    )
+
+    if (!rateError && allowed === false) {
+      return new Response(
+        JSON.stringify({ error: 'Rate limit exceeded. Try again later.' }),
+        {
+          status: 429,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      )
+    }
+
     const body = (await req.json()) as {
       imageBase64?: unknown
       mimeType?: unknown
@@ -91,6 +110,7 @@ Respond ONLY with valid JSON matching:
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           contents: [
             {
@@ -123,7 +143,16 @@ Respond ONLY with valid JSON matching:
 
     const rawText =
       geminiData.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}'
-    const parsed = JSON.parse(rawText) as Record<string, unknown>
+
+    let parsed: Record<string, unknown>
+    try {
+      parsed = JSON.parse(rawText) as Record<string, unknown>
+    } catch {
+      return new Response(JSON.stringify({ error: 'Invalid AI response' }), {
+        status: 502,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
     const safePayload = {
       isFood: typeof parsed.isFood === 'boolean' ? parsed.isFood : true,

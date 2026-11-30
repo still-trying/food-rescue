@@ -6,6 +6,7 @@ import FilterBar from '../src/components/FilterBar'
 import Header from '../src/components/Header'
 import ImpactDashboard from '../src/components/ImpactDashboard'
 import LandingPage from '../src/components/LandingPage'
+import ListingActions from '../src/components/ListingActions'
 import ListingFeed from '../src/components/ListingFeed'
 import ListingsMap from '../src/components/ListingsMap'
 import ListingStatusBadge from '../src/components/ListingStatusBadge'
@@ -298,6 +299,53 @@ describe('React component rendering', () => {
     const bgHtml = renderToStaticMarkup(<AmbientBackground />)
     assert.ok(bgHtml.includes('aria-hidden="true"'))
     assert.ok(bgHtml.includes('fr-orb-emerald'))
+  })
+
+  it('enforces donor vs claimant role separation on 2-step PIN handoff', () => {
+    const claimedListing = makeListing({
+      status: 'claimed',
+      posted_by: 'donor-1',
+      claimed_by: 'claimant-1',
+    })
+
+    const donorHtml = renderToStaticMarkup(
+      <ListingActions
+        listing={claimedListing}
+        currentUserId="donor-1"
+        isOwner
+        isClaimant={false}
+        isExpired={false}
+        onUpdated={() => {}}
+        onDeleted={() => {}}
+        onEdit={() => {}}
+        onRepost={() => {}}
+        onError={() => {}}
+        refreshListing={async () => true}
+      />
+    )
+    assert.ok(donorHtml.includes('Show Pickup PIN'))
+    assert.ok(!donorHtml.includes('Confirm Handoff'))
+    assert.ok(!donorHtml.includes('Mark as Picked Up'))
+
+    const claimantHtml = renderToStaticMarkup(
+      <ListingActions
+        listing={claimedListing}
+        currentUserId="claimant-1"
+        isOwner={false}
+        isClaimant
+        isExpired={false}
+        onUpdated={() => {}}
+        onDeleted={() => {}}
+        onEdit={() => {}}
+        onRepost={() => {}}
+        onError={() => {}}
+        refreshListing={async () => true}
+      />
+    )
+    assert.ok(claimantHtml.includes('Confirm Handoff'))
+    assert.ok(claimantHtml.includes('4-digit pickup PIN'))
+    assert.ok(!claimantHtml.includes('Show Pickup PIN'))
+    assert.ok(!claimantHtml.includes('Mark as Picked Up'))
   })
 })
 

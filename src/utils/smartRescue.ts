@@ -194,8 +194,13 @@ export function detectPublicPiiLeak(text: string): string[] {
     return warnings
   }
 
+  // Exclude ISO dates (YYYY-MM-DD) and timestamps (HH:MM) before scanning for phone numbers.
+  const withoutTimestamps = trimmed
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
+    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ')
+
   // Phone-like sequences (10+ digits allowing spaces/hyphens)
-  if (/(?:\+?\d[\s().-]*){10,14}/.test(trimmed)) {
+  if (/(?:\+?\d[\s().-]*){10,14}/.test(withoutTimestamps)) {
     warnings.push('a phone number')
   }
 

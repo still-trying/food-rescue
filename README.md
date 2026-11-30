@@ -188,76 +188,85 @@ erDiagram
     PROFILES {
         uuid id PK
         text display_name
-        text avatar_url
-        text bio
-        text phone_e164
+        text organization_name
+        text organization_type
         boolean is_verified
-        timestamptz created_at
         timestamptz updated_at
     }
 
     LISTINGS {
         uuid id PK
-        uuid poster_id FK
+        uuid posted_by FK
         uuid claimed_by FK
-        text food_name
+        text title
         text description
         text quantity
         text category
-        text pickup_area
-        timestamptz pickup_start
-        timestamptz pickup_end
+        text location_text
+        timestamptz pickup_window_start
+        timestamptz pickup_window_end
         text status
         text photo_url
-        float8 lat
-        float8 lng
-        text contact_phone
-        text[] dietary_types
+        float8 approx_latitude
+        float8 approx_longitude
+        text dietary_type
         text[] allergens
         text storage_type
         timestamptz created_at
-        timestamptz updated_at
     }
 
     LISTING_PICKUP_DETAILS {
-        uuid id PK
-        uuid listing_id FK
+        uuid listing_id PK
+        text pickup_address
         text pickup_instructions
-        text contact_name
-        text contact_method
-        text pin_hash
-        boolean is_picked_up
-        timestamptz picked_up_at
+        text contact_phone
+        float8 pickup_latitude
+        float8 pickup_longitude
+    }
+
+    LISTING_HANDOFF_PINS {
+        uuid listing_id PK
+        text pickup_pin
+        int failed_attempts
+        timestamptz locked_until
+        timestamptz updated_at
     }
 
     LISTING_MESSAGES {
         uuid id PK
         uuid listing_id FK
         uuid sender_id FK
-        text content
+        text body
         timestamptz created_at
     }
 
     LISTING_REPORTS {
         uuid id PK
         uuid listing_id FK
-        uuid reporter_id FK
+        uuid reported_by FK
         text reason
         text details
         timestamptz created_at
     }
 
     GEOCODE_CACHE {
-        text query PK
-        float8 lat
-        float8 lng
-        text display_name
-        timestamptz cached_at
+        text query_key PK
+        numeric latitude
+        numeric longitude
+        timestamptz created_at
+    }
+
+    EDGE_RATE_LIMITS {
+        uuid user_id PK
+        text action PK
+        timestamptz window_start
+        int request_count
     }
 
     PROFILES ||--o{ LISTINGS : "posts"
     PROFILES ||--o{ LISTINGS : "claims"
     LISTINGS ||--|| LISTING_PICKUP_DETAILS : "has"
+    LISTINGS ||--o| LISTING_HANDOFF_PINS : "verifies"
     LISTINGS ||--o{ LISTING_MESSAGES : "has"
     LISTINGS ||--o{ LISTING_REPORTS : "reported_via"
 ```
@@ -271,16 +280,15 @@ stateDiagram-v2
     [*] --> Available : create_listing_with_pickup_details RPC
 
     Available --> Claimed : claim_listing RPC\n(atomic, poster cannot self-claim)
-    Available --> Expired : pickup_end < NOW()
-    Available --> Cancelled : cancel_listing RPC\n(poster only)
+    Available --> Expired : pickup_window_end <= NOW()\n(filtered from feed)
+    Available --> Deleted : cancel_listing RPC\n(poster only, removes row)
 
     Claimed --> Available : unclaim_listing RPC\n(claimant only, within window)
-    Claimed --> PickedUp : verify_and_mark_picked_up RPC\n(PIN verified handoff)
-    Claimed --> Expired : pickup_end < NOW()
+    Claimed --> PickedUp : verify_and_mark_picked_up RPC\n(claimant enters donor PIN)
 
     PickedUp --> [*] : impact recorded
-    Expired --> [*] : archived by pg_cron
-    Cancelled --> [*]
+    Expired --> [*] : optional pg_cron cleanup
+    Deleted --> [*]
 ```
 
 ---
@@ -290,33 +298,33 @@ stateDiagram-v2
 ```mermaid
 flowchart TD
     subgraph RLS["Row Level Security — PostgreSQL"]
-        P1["listings: SELECT\nTO authenticated\nUSING (true for available,\nor (select auth.uid()) = poster_id)"]
-        P2["listings: INSERT\nTO authenticated\nWITH CHECK ((select auth.uid()) = poster_id)"]
-        P3["listings: UPDATE\nTO authenticated\nUSING (atomic RPC guards only)"]
-        P4["listing_pickup_details: SELECT\nTO authenticated\nUSING ((select auth.uid()) = listing.poster_id\nOR (select auth.uid()) = listing.claimed_by)"]
+        P1["listings: SELECT\nTO authenticated\nUSING (true)"]
+        P2["listings / pickup_details:\nDirect client writes revoked\n(RPCs only)"]
+        P3["listing_handoff_pins:\nREVOKE ALL FROM anon, authenticated\n(RPC-only PIN vault)"]
+        P4["listing_pickup_details: SELECT\nTO authenticated\nUSING (listing.posted_by = (select auth.uid())\nOR (listing.claimed_by = (select auth.uid())\nAND status IN ('claimed', 'picked_up')))"]
     end
 
     subgraph RPCs["SECURITY DEFINER RPCs\nsearch_path = public, pg_temp"]
         R1["claim_listing\n— atomicity guard\n— expiry check\n— self-claim block"]
-        R2["verify_and_mark_picked_up\n— PIN bcrypt verify\n— claimant-only"]
+        R2["verify_and_mark_picked_up\n— donor-generated 4-digit PIN\n— claimant-only + 5-attempt lockout"]
         R3["cancel_listing / unclaim_listing\n— poster / claimant only\n— state machine guards"]
-        R4["report_listing\n— duplicate prevention\n— rate-limited"]
+        R4["report_listing\n— duplicate prevention\n— non-owner check"]
         R5["send_listing_message\n— participant-only\n— rate-limited (10/min)"]
         R6["edit_listing\n— poster-only\n— immutable field guard"]
     end
 
     subgraph FrontEnd["Frontend Security"]
         F1["getUser() on startup\nServer-verified JWT"]
-        F2["Magic-byte image validation\nJPEG/PNG/WebP only"]
-        F3["PII detection before submit\nphone/email scrubbing"]
-        F4["CSP headers via Vercel\nno unsafe-eval / unsafe-inline"]
+        F2["Magic-byte image validation\nJPEG/PNG/WebP + EXIF strip"]
+        F3["PII detection before submit\nphone/email/address warning"]
+        F4["CSP headers via Vercel\nscript-src 'self' (no unsafe-inline)"]
         F5["HSTS preload\nX-Frame-Options: DENY"]
     end
 
     subgraph DB_Extra["Database Extras"]
         D1["REVOKE ALL FROM anon\non sensitive tables"]
         D2["protect_profile_verification_flag\ntrigger — prevents self-promotion"]
-        D3["enforce_listing_limits trigger\n≤10 active listings per user"]
+        D3["enforce_listing_limits trigger\n≤10 active posts, ≤3 active claims"]
     end
 
     RLS --> RPCs
@@ -388,8 +396,8 @@ flowchart LR
     Push["git push\nmain / PR"]
 
     subgraph CI["GitHub Actions — ubuntu-latest / Node 22"]
-        L["🔍 ESLint\nesllint . "]
-        T["🧪 Unit Tests\n25 / 25 ✅"]
+        L["🔍 ESLint\neslint ."]
+        T["🧪 Unit & Component Tests\n29 / 29 ✅"]
         ML["🤖 ML Eval\nMacro-F1 · PII · AUC · Brier"]
         TC["📐 Typecheck\ntsc -b --noEmit"]
         B["📦 Build\nvite build"]
@@ -433,8 +441,8 @@ food-rescue/
 │   │   ├── ImpactDashboard.tsx   # Rescue impact metrics
 │   │   ├── ListingActions.tsx    # Claim / cancel / edit / report / PIN
 │   │   ├── ListingCard.tsx       # Individual listing card
-│   │   ├── ListingFeed.tsx       # Virtualized listing list
-│   │   ├── ListingsMap.tsx       # Canvas map with Haversine pins
+│   │   ├── ListingFeed.tsx       # Responsive listing grid
+│   │   ├── ListingsMap.tsx       # Slippy-tile map with Haversine pins
 │   │   ├── ListingStatusBadge.tsx# Status pill UI
 │   │   ├── NavTabs.tsx           # Tab navigation
 │   │   ├── PickupChatPanel.tsx   # Poster ↔ Claimant messaging
@@ -483,9 +491,11 @@ food-rescue/
 │   │   ├── geocode-area/         # Nominatim proxy Edge Function
 │   │   └── analyze-food-photo/   # Gemini Vision Edge Function
 │   ├── 📂 migrations/
+│   │   ├── 20261125000000_baseline_schema.sql
 │   │   ├── 20261125000100_lifecycle_reports_and_geocache.sql
 │   │   ├── 20261125000200_edit_chat_and_rate_limits.sql
-│   │   └── 20261125000300_safety_profiles_and_handoff_pin.sql
+│   │   ├── 20261125000300_safety_profiles_and_handoff_pin.sql
+│   │   └── 20261125000400_harden_handoff_limits_and_rates.sql
 │   └── 📂 tests/
 │       └── rls_and_concurrency.test.sql
 │
@@ -494,8 +504,8 @@ food-rescue/
 │   └── eval-ml.mjs               # Offline ML calibration script
 │
 ├── 📂 tests/
-│   ├── unit.test.ts              # 25 unit tests across 12 suites
-│   ├── components.test.tsx       # 5 SSR render tests
+│   ├── unit.test.ts              # 21 unit tests across 12 suites
+│   ├── components.test.tsx       # 8 SSR render tests
 │   └── ml-eval.json              # Golden dataset for ML eval
 │
 ├── 📂 docs/
@@ -518,7 +528,7 @@ food-rescue/
 | Email + password signup / login / logout | ✅ |
 | Server-verified JWT on startup (`getUser()`) | ✅ |
 | Password recovery via email link | ✅ |
-| Profile editing (name, bio, phone, avatar) | ✅ |
+| Profile editing (display name, org name & account type) | ✅ |
 | `is_verified` flag protected by DB trigger | ✅ |
 
 ### 🍱 Listings
@@ -528,9 +538,9 @@ food-rescue/
 | Pickup area + time window (start/end) | ✅ |
 | Food photo upload (JPEG/PNG/WebP, magic-byte validated) | ✅ |
 | AI autofill via Gemini Vision (category, allergens) | ✅ |
-| Dietary types: vegan, vegetarian, halal, kosher, gluten-free | ✅ |
-| Allergen tagging (8 common allergens) | ✅ |
-| Storage type: room temp / refrigerated / frozen | ✅ |
+| Dietary types: vegetarian, vegan, eggetarian, non-vegetarian | ✅ |
+| Allergen tagging (6 common allergens) | ✅ |
+| Storage type: hot / refrigerated / room temp / frozen | ✅ |
 | Contact phone with E.164 validation | ✅ |
 | Edit listing (poster only, immutable-field guards) | ✅ |
 | Repost (duplicates an archived listing as new) | ✅ |
@@ -545,7 +555,7 @@ food-rescue/
 | Sort: Newest / Ending Soon / Recommended / Nearest | ✅ |
 | Browser geolocation (Geolocation API) | ✅ |
 | Haversine straight-line distance on every card | ✅ |
-| Canvas map with pinned listing locations | ✅ |
+| Slippy-tile map with pinned listing locations | ✅ |
 | Geocoding with TTL + LRU cache (quota-safe) | ✅ |
 | Geocode-area Edge Function (Nominatim proxy) | ✅ |
 | Open in Apple Maps / Google Maps / OSM | ✅ |
@@ -671,9 +681,11 @@ supabase db push --project-ref your-project-ref
 
 | Order | Migration File | What it adds |
 |---|---|---|
+| 0 | `20261125000000_baseline_schema.sql` | Baseline `listings`, `listing_pickup_details`, RLS & core RPCs |
 | 1 | `20261125000100_lifecycle_reports_and_geocache.sql` | `geocode_cache`, `listing_reports`, lifecycle RPCs |
 | 2 | `20261125000200_edit_chat_and_rate_limits.sql` | `listing_messages`, `edit_listing`, rate-limit trigger |
 | 3 | `20261125000300_safety_profiles_and_handoff_pin.sql` | `profiles`, dietary/allergen columns, PIN handoff RPCs |
+| 4 | `20261125000400_harden_handoff_limits_and_rates.sql` | Private `listing_handoff_pins` vault, attempt lockout, chat & Edge Function rate limits |
 
 ### RLS Policy Pattern
 
@@ -692,8 +704,8 @@ CREATE POLICY "owner_only" ON listings
 ### Storage Setup
 
 Create a bucket named `listing-photos` with:
-- **Public:** `false` (private bucket, signed URLs)
-- RLS policies granting authenticated INSERT on own files
+- **Public:** `true` (public read on unguessable EXIF-stripped UUID paths via `getPublicUrl()`; or switch `PostListingForm`/`ListingCard` to `createSignedUrl()` if made private)
+- RLS policies granting authenticated INSERT/DELETE only inside own `${auth.uid()}/` prefix
 - Max file size: 5 MB
 - Allowed MIME types: `image/jpeg`, `image/png`, `image/webp`
 
@@ -763,7 +775,7 @@ The `vercel.json` already configures:
 
 ```bash
 npm run lint       # ESLint (TypeScript + React Hooks rules)
-npm test           # 25 unit + 5 component tests
+npm test           # 21 unit + 8 component SSR tests (29 total)
 npm run eval:ml    # ML calibration evaluation
 npx tsc -b --noEmit  # TypeScript strict type check
 npm run build      # Production bundle
@@ -774,18 +786,19 @@ npm audit --audit-level=high  # Dependency vulnerability scan
 
 | Suite | Tests | Description |
 |---|---|---|
-| Geo utilities | 2 | Haversine distance calculation |
-| Date utilities | 3 | Relative dates, expiry detection |
+| Geo utilities | 3 | Haversine distance calculation & formatting |
+| Date utilities | 2 | Expiry detection & local datetime formatting |
 | Phone utilities | 2 | E.164 validation, tel-href safety |
 | Image magic-byte | 1 | JPEG/PNG/WebP signature + spoof detection |
 | Categories & labels | 1 | Category/dietary/storage validation |
 | Telemetry PII scrubbing | 1 | Email/phone/JWT redaction |
 | smartRescue & ML | 5 | Rescue score, category suggest, PII leak, impact, expiry risk |
 | Listings merge | 1 | Realtime snapshot reconciliation |
-| Map projection | 1 | lat/lng → canvas coordinate |
+| Map projection | 1 | lat/lng → viewport pixel projection |
 | Geocoding cache | 1 | TTL, LRU eviction, QuotaExceededError |
 | Listing filters | 2 | Filter pipeline, distance, sort |
-| Component SSR | 5 | Header, Auth, ListingFeed privacy, ImpactDashboard, Map |
+| Theme preference | 1 | Stored & system dark/light preference resolution |
+| Component SSR | 8 | Header, Auth, Landing, ListingFeed privacy, ListingActions PIN role isolation, ImpactDashboard, Map, Theme |
 
 ### ML Evaluation Thresholds
 
@@ -808,14 +821,14 @@ npm audit --audit-level=high  # Dependency vulnerability scan
 | Realtime latency | < 500 ms | Supabase Realtime WebSocket |
 | Geocoding quota safety | Zero overages | TTL + LRU-100 cache, QuotaExceededError recovery |
 | RLS policy performance | Optimal | `(select auth.uid())` initPlan caching pattern |
-| DB listing reads | Paginated | `get_listings_feed` RPC with cursor |
+| DB listing reads | Paginated | `get_listings_feed` RPC (`limit`/`offset`, up to 200 rows) |
 
 ---
 
 ## 🗺️ Roadmap
 
 ### Phase 1 — Infrastructure (In Progress)
-- [ ] Apply all 3 migrations to live Supabase DB
+- [ ] Apply all 5 migrations (`20261125000000`–`20261125000400`) to live Supabase DB
 - [ ] Deploy `geocode-area` and `analyze-food-photo` Edge Functions
 - [ ] Enable `pg_cron` for automated listing archival
 - [ ] E2E tests with Playwright + axe-core a11y

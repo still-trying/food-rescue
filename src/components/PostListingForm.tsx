@@ -14,6 +14,7 @@ import { geocodeLocation } from '../utils/geocoding'
 import {
   detectImageMimeFromBytes,
   MAX_PHOTO_SIZE_BYTES,
+  type PreparedPhoto,
   prepareFoodPhotoForUpload,
 } from '../utils/imageProcessor'
 import { isValidE164Phone, normalizePhoneE164 } from '../utils/phone'
@@ -98,6 +99,19 @@ export default function PostListingForm({
   const [error, setError] = useState('')
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const previewUrlRef = useRef<string | null>(null)
+  const preparedPhotoCacheRef = useRef<{
+    file: File
+    prepared: PreparedPhoto
+  } | null>(null)
+
+  const getPreparedPhoto = async (selectedFile: File): Promise<PreparedPhoto> => {
+    if (preparedPhotoCacheRef.current?.file === selectedFile) {
+      return preparedPhotoCacheRef.current.prepared
+    }
+    const prepared = await prepareFoodPhotoForUpload(selectedFile)
+    preparedPhotoCacheRef.current = { file: selectedFile, prepared }
+    return prepared
+  }
 
   const revokePreviewUrl = () => {
     if (previewUrlRef.current) {
@@ -122,6 +136,7 @@ export default function PostListingForm({
 
   const clearPhotoSelection = () => {
     revokePreviewUrl()
+    preparedPhotoCacheRef.current = null
     setPhotoPreviewUrl(null)
     setPhoto(null)
     setAiNotice('')
@@ -185,7 +200,7 @@ export default function PostListingForm({
     setAiLoading(true)
 
     try {
-      const prepared = await prepareFoodPhotoForUpload(photo)
+      const prepared = await getPreparedPhoto(photo)
       const imageBase64 = await blobToBase64(prepared.blob)
 
       const { data, error: fnError } =
@@ -369,7 +384,7 @@ export default function PostListingForm({
       let photoUrl: string | null = null
 
       if (photo) {
-        const preparedPhoto = await prepareFoodPhotoForUpload(photo)
+        const preparedPhoto = await getPreparedPhoto(photo)
         const fileName = `${userId}/${crypto.randomUUID()}.${preparedPhoto.extension}`
 
         const { error: uploadError } = await supabase.storage

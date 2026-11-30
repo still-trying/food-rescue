@@ -46,7 +46,6 @@ export default function ListingActions({
   const [pinLoading, setPinLoading] = useState(false)
   const [generatedPin, setGeneratedPin] = useState<string | null>(null)
   const [pinInput, setPinInput] = useState('')
-  const [showPinVerify, setShowPinVerify] = useState(false)
 
   const [reportOpen, setReportOpen] = useState(false)
   const [reportReason, setReportReason] = useState<ReportReason>('unsafe_food')
@@ -101,41 +100,6 @@ export default function ListingActions({
       )
     } finally {
       setClaiming(false)
-    }
-  }
-
-  const handlePickedUp = async () => {
-    if (!isClaimant) {
-      onError('Only the person who claimed this food can mark it as picked up.')
-      return
-    }
-    if (pickingUp) return
-
-    onError('')
-    setPickingUp(true)
-
-    try {
-      const { data, error: rpcError } = await supabase.rpc(
-        'mark_listing_picked_up',
-        { p_listing_id: listing.id }
-      )
-
-      if (rpcError || !data) {
-        const refreshed = await refreshListing()
-        onError(
-          refreshed
-            ? 'This listing changed before it could be updated. The latest status has been loaded.'
-            : 'Unable to mark this food as picked up. Please check your connection and try again.'
-        )
-        return
-      }
-
-      onUpdated(data)
-    } catch {
-      await refreshListing()
-      onError('Something went wrong while updating the pickup.')
-    } finally {
-      setPickingUp(false)
     }
   }
 
@@ -213,7 +177,7 @@ export default function ListingActions({
   }
 
   const handleGeneratePin = async () => {
-    if ((!isOwner && !isClaimant) || pinLoading) return
+    if (!isOwner || pinLoading) return
     onError('')
     setPinLoading(true)
     try {
@@ -224,14 +188,14 @@ export default function ListingActions({
       if (rpcError || !data) {
         onError(
           rpcError?.message.toLowerCase().includes('could not find')
-            ? '2-step pickup PIN requires applying the latest Supabase migration (`20261125000300`).'
-            : 'Unable to generate pickup PIN right now.'
+            ? '2-step pickup PIN requires applying the latest Supabase migration (`20261125000400`).'
+            : 'Unable to load pickup PIN right now.'
         )
         return
       }
       setGeneratedPin(data)
     } catch {
-      onError('Something went wrong while generating the pickup PIN.')
+      onError('Something went wrong while loading the pickup PIN.')
     } finally {
       setPinLoading(false)
     }
@@ -239,7 +203,7 @@ export default function ListingActions({
 
   const handleVerifyPinPickedUp = async (e: React.FormEvent) => {
     e.preventDefault()
-    if ((!isOwner && !isClaimant) || pickingUp) return
+    if (!isClaimant || pickingUp) return
     const trimmedPin = pinInput.trim()
     if (!/^[0-9]{4}$/.test(trimmedPin)) {
       onError('Enter the 4-digit pickup PIN.')
@@ -252,17 +216,24 @@ export default function ListingActions({
         'verify_and_mark_picked_up',
         { p_listing_id: listing.id, p_pin: trimmedPin }
       )
-      if (rpcError || !data) {
+      if (rpcError) {
+        const msg = rpcError.message.toLowerCase()
         onError(
-          rpcError?.message.toLowerCase().includes('incorrect pickup pin')
-            ? 'Incorrect 4-digit pickup PIN. Please check with the other party.'
-            : rpcError?.message.toLowerCase().includes('could not find')
-              ? 'PIN verification requires applying the latest Supabase migration.'
-              : 'Unable to verify pickup PIN right now.'
+          msg.includes('too many incorrect')
+            ? 'Too many incorrect PIN attempts. Please wait 15 minutes and try again.'
+            : msg.includes('not been generated')
+              ? 'Ask the donor to open their pickup PIN first, then try again.'
+              : msg.includes('could not find')
+                ? 'PIN verification requires applying the latest Supabase migration.'
+                : 'Unable to verify pickup PIN right now.'
         )
         return
       }
-      setShowPinVerify(false)
+      if (!data) {
+        onError('Incorrect 4-digit pickup PIN. Please check with the donor.')
+        return
+      }
+      setPinInput('')
       onUpdated(data)
     } catch {
       onError('Something went wrong while verifying the pickup PIN.')
@@ -390,76 +361,70 @@ export default function ListingActions({
 
       {listing.status === 'claimed' && (isClaimant || isOwner) && (
         <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/95 p-3 dark:border-indigo-500/30 dark:bg-indigo-950/55">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <span className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">
-                🔐 2-Step Handoff PIN
-              </span>
-              <p className="text-[11px] text-indigo-700 dark:text-indigo-300">
-                Share this 4-digit PIN at pickup to verify handoff.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleGeneratePin()}
-              disabled={pinLoading}
-              className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-400/35 dark:bg-indigo-900/70 dark:text-indigo-100 dark:hover:bg-indigo-800"
-            >
-              {pinLoading
-                ? 'Loading...'
-                : generatedPin
-                  ? `PIN: ${generatedPin}`
-                  : 'Show / Generate PIN'}
-            </button>
-          </div>
-
-          {!showPinVerify ? (
-            <button
-              type="button"
-              onClick={() => setShowPinVerify(true)}
-              className="text-xs font-semibold text-indigo-700 underline hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-100"
-            >
-              Verify handoff with 4-digit PIN
-            </button>
-          ) : (
-            <form
-              onSubmit={(e) => void handleVerifyPinPickedUp(e)}
-              className="flex gap-2"
-            >
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]{4}"
-                maxLength={4}
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="4-digit PIN"
-                aria-label="4-digit pickup PIN"
-                className="w-28 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-indigo-600 dark:border-indigo-500/35 dark:bg-slate-900 dark:text-slate-100"
-              />
+          {isOwner ? (
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">
+                  🔐 Donor Handoff PIN
+                </span>
+                <p className="text-[11px] text-indigo-700 dark:text-indigo-300">
+                  Share this 4-digit PIN with the claimant only at in-person pickup.
+                </p>
+              </div>
               <button
-                type="submit"
-                disabled={pickingUp}
-                className="flex-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                type="button"
+                onClick={() => void handleGeneratePin()}
+                disabled={pinLoading}
+                className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-400/35 dark:bg-indigo-900/70 dark:text-indigo-100 dark:hover:bg-indigo-800"
               >
-                {pickingUp ? 'Verifying...' : 'Confirm Handoff'}
+                {pinLoading
+                  ? 'Loading...'
+                  : generatedPin
+                    ? `PIN: ${generatedPin}`
+                    : 'Show Pickup PIN'}
               </button>
-            </form>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div>
+                <span className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">
+                  🔐 Confirm Pickup with Donor PIN
+                </span>
+                <p className="text-[11px] text-indigo-700 dark:text-indigo-300">
+                  Ask the donor for their 4-digit PIN at handoff to complete the rescue.
+                </p>
+              </div>
+
+              <form
+                onSubmit={(e) => void handleVerifyPinPickedUp(e)}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]{4}"
+                  maxLength={4}
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder="4-digit PIN"
+                  aria-label="4-digit pickup PIN"
+                  className="w-28 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-indigo-600 dark:border-indigo-500/35 dark:bg-slate-900 dark:text-slate-100"
+                />
+                <button
+                  type="submit"
+                  disabled={pickingUp || unclaiming}
+                  className="fr-btn-3d flex-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {pickingUp ? 'Verifying...' : 'Confirm Handoff'}
+                </button>
+              </form>
+            </div>
           )}
         </div>
       )}
 
       {listing.status === 'claimed' && isClaimant && (
         <div className="space-y-2">
-          <button
-            type="button"
-            onClick={() => void handlePickedUp()}
-            disabled={pickingUp || unclaiming}
-            className="fr-btn-3d w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-sky-600 dark:hover:bg-sky-500"
-          >
-            {pickingUp ? 'Updating...' : 'Mark as Picked Up'}
-          </button>
-
           {!confirmUnclaim ? (
             <button
               type="button"

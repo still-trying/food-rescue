@@ -60,7 +60,6 @@ export type PickupDetails = {
   pickup_address: string
   pickup_instructions: string | null
   contact_phone: string | null
-  pickup_pin?: string | null
 }
 
 export type View =

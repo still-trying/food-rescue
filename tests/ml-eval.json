@@ -21,7 +21,9 @@
     { "text": "Gomti Nagar, Lucknow", "hasPii": false },
     { "text": "Fresh vegetarian lunch boxes, serves 8", "hasPii": false },
     { "text": "Near main metro station gate 2", "hasPii": false },
-    { "text": "20 pastries packed in clean boxes", "hasPii": false }
+    { "text": "20 pastries packed in clean boxes", "hasPii": false },
+    { "text": "Prepared fresh on 2026-11-25 at 10:30, serves 8", "hasPii": false },
+    { "text": "Available 14:00 to 18:00, 10-12 meal boxes", "hasPii": false }
   ],
   "expiryRiskCases": [
     {

@@ -48,6 +48,7 @@ Deno.serve(async (req: Request) => {
       })
     }
 
+    const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
     const queryKey = rawQuery.toLowerCase()
     const adminClient = createClient(supabaseUrl, supabaseServiceKey)
 
@@ -57,7 +58,11 @@ Deno.serve(async (req: Request) => {
       .eq('query_key', queryKey)
       .maybeSingle()
 
-    if (cached) {
+    const cachedAgeMs = cached?.created_at
+      ? Date.now() - new Date(cached.created_at).getTime()
+      : Number.POSITIVE_INFINITY
+
+    if (cached && Number.isFinite(cachedAgeMs) && cachedAgeMs <= CACHE_TTL_MS) {
       return new Response(
         JSON.stringify({
           latitude: Number(cached.latitude),
@@ -65,6 +70,25 @@ Deno.serve(async (req: Request) => {
           cached: true,
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    const { data: allowed, error: rateError } = await userClient.rpc(
+      'check_edge_rate_limit',
+      {
+        p_action: 'geocode_area',
+        p_limit: 30,
+        p_window_seconds: 3600,
+      }
+    )
+
+    if (!rateError && allowed === false) {
+      return new Response(
+        JSON.stringify({ error: 'Geocoding rate limit exceeded' }),
+        {
+          status: 429,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
       )
     }
 
@@ -81,6 +105,7 @@ Deno.serve(async (req: Request) => {
           Accept: 'application/json',
           'User-Agent': 'FoodRescueApp/1.0 (https://github.com/still-trying/food-rescue)',
         },
+        signal: AbortSignal.timeout(8000),
       }
     )
 
@@ -127,6 +152,7 @@ Deno.serve(async (req: Request) => {
       query_key: queryKey,
       latitude,
       longitude,
+      created_at: new Date().toISOString(),
     })
 
     return new Response(JSON.stringify({ latitude, longitude, cached: false }), {
