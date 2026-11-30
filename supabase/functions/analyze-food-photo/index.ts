@@ -14,6 +14,17 @@ const ALLOWED_CATEGORIES = new Set([
   'other',
 ])
 
+const ALLOWED_DIETARY = new Set(['veg', 'vegan', 'eggetarian', 'non_veg'])
+const ALLOWED_STORAGE = new Set(['hot', 'refrigerated', 'room_temp', 'frozen'])
+const ALLOWED_ALLERGENS = new Set([
+  'Dairy',
+  'Nuts',
+  'Gluten',
+  'Soy',
+  'Eggs',
+  'Shellfish',
+])
+
 const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 Deno.serve(async (req: Request) => {
@@ -102,7 +113,11 @@ Respond ONLY with valid JSON matching:
   "category": "cooked_meals" | "bakery" | "groceries" | "fruits_vegetables" | "beverages" | "other",
   "quantity": string (estimated servings or weight, <= 40 chars),
   "description": string (short factual description + visible dietary/allergen cues, <= 200 chars),
-  "safetyNotes": string (brief storage/allergen reminder, <= 120 chars)
+  "safetyNotes": string (brief storage/allergen reminder, <= 120 chars),
+  "dietaryType": "veg" | "vegan" | "eggetarian" | "non_veg" | null,
+  "storageType": "hot" | "refrigerated" | "room_temp" | "frozen" | null,
+  "allergens": Array<"Dairy" | "Nuts" | "Gluten" | "Soy" | "Eggs" | "Shellfish">,
+  "qualityWarning": string (empty string if clear, or brief note if blurry/dark/spoiled, <= 120 chars)
 }`
 
     const geminiRes = await fetch(
@@ -154,6 +169,13 @@ Respond ONLY with valid JSON matching:
       })
     }
 
+    const safeAllergens = Array.isArray(parsed.allergens)
+      ? parsed.allergens.filter(
+          (item): item is string =>
+            typeof item === 'string' && ALLOWED_ALLERGENS.has(item)
+        )
+      : []
+
     const safePayload = {
       isFood: typeof parsed.isFood === 'boolean' ? parsed.isFood : true,
       title: typeof parsed.title === 'string' ? parsed.title.slice(0, 100) : '',
@@ -170,6 +192,21 @@ Respond ONLY with valid JSON matching:
       safetyNotes:
         typeof parsed.safetyNotes === 'string'
           ? parsed.safetyNotes.slice(0, 200)
+          : '',
+      dietaryType:
+        typeof parsed.dietaryType === 'string' &&
+        ALLOWED_DIETARY.has(parsed.dietaryType)
+          ? parsed.dietaryType
+          : null,
+      storageType:
+        typeof parsed.storageType === 'string' &&
+        ALLOWED_STORAGE.has(parsed.storageType)
+          ? parsed.storageType
+          : null,
+      allergens: Array.from(new Set(safeAllergens)),
+      qualityWarning:
+        typeof parsed.qualityWarning === 'string'
+          ? parsed.qualityWarning.slice(0, 120)
           : '',
     }
 

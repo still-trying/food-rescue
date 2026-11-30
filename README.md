@@ -348,16 +348,17 @@ flowchart LR
 
     subgraph SmartRescue["smartRescue.ts — Heuristic Engine"]
         SR1["suggestCategoryFromText\nKeyword scoring across 6 categories\nMacro-F1 = 1.0 ✅"]
-        SR2["computeRescueScore\nUrgency × Distance × Preference"]
+        SR2["computeRescueScore\nUrgency × Distance × Weighted Pref"]
         SR3["isEndingSoon\n60-minute urgency window"]
         SR4["predictExpiryRisk\nBrier Score = 0.046 ✅"]
         SR5["detectPublicPiiLeak\nPhone/email pattern guard\nRecall = 1.0, FPR = 0.0 ✅"]
-        SR6["computeImpactMetrics\nkg rescued · CO₂e · meals"]
+        SR6["assessFoodSafetyRisk\nSpoilage & storage guard\nRecall = 1.0, FPR = 0.0 ✅"]
+        SR7["computeImpactMetrics\nkg rescued · CO₂e · meals"]
     end
 
     subgraph EdgeAI["Edge Function AI"]
         E1["analyze-food-photo\nGemini Vision API"]
-        E2["Returns: category, allergens\ndescription, dietary_type"]
+        E2["Returns: title, category, quantity\ndietaryType, storageType, allergens\nsafetyNotes, qualityWarning"]
     end
 
     subgraph Output["Output"]
@@ -365,11 +366,12 @@ flowchart LR
         O2["Recommended sort score"]
         O3["Ending-soon badge"]
         O4["Expiry risk indicator"]
-        O5["PII warning toast"]
+        O5["PII & safety banners"]
         O6["Impact dashboard metrics"]
     end
 
     I1 --> SR1
+    I1 --> SR6
     I2 --> E1
     I3 --> SR4
     I4 --> SR4
@@ -381,7 +383,8 @@ flowchart LR
     SR3 --> O3
     SR4 --> O4
     SR5 --> O5
-    SR6 --> O6
+    SR6 --> O5
+    SR7 --> O6
 
     style SmartRescue fill:#1a1a3a,stroke:#818cf8,color:#ffffff
     style EdgeAI fill:#1a2a1a,stroke:#3ECF8E,color:#ffffff
@@ -397,8 +400,8 @@ flowchart LR
 
     subgraph CI["GitHub Actions — ubuntu-latest / Node 22"]
         L["🔍 ESLint\neslint ."]
-        T["🧪 Unit & Component Tests\n29 / 29 ✅"]
-        ML["🤖 ML Eval\nMacro-F1 · PII · AUC · Brier"]
+        T["🧪 Unit & Component Tests\n34 / 34 ✅"]
+        ML["🤖 ML Eval\nMacro-F1 · PII · Safety · AUC · Brier"]
         TC["📐 Typecheck\ntsc -b --noEmit"]
         B["📦 Build\nvite build"]
         A["🔒 Audit\nnpm audit --audit-level=high"]
@@ -429,38 +432,45 @@ food-rescue/
 │
 ├── 📂 public/
 │   ├── manifest.webmanifest      # PWA manifest
-│   └── icon-{192,512}.png        # App icons
+│   ├── logo.jpg                  # App logo & PWA icon
+│   ├── favicon.svg               # Vector favicon
+│   └── theme-init.js             # Pre-paint CSP-safe dark mode init
 │
 ├── 📂 src/
 │   ├── 📂 components/            # React UI components
-│   │   ├── Auth.tsx              # Login / signup
+│   │   ├── AmbientBackground.tsx # Atmospheric gradient & 3D orbs
+│   │   ├── Auth.tsx              # Login / signup / reset request
 │   │   ├── EditListingModal.tsx  # In-place listing editor
 │   │   ├── ErrorBoundary.tsx     # React error boundary
 │   │   ├── FilterBar.tsx         # Category / distance / sort filters
 │   │   ├── Header.tsx            # App header + profile button
 │   │   ├── ImpactDashboard.tsx   # Rescue impact metrics
+│   │   ├── Landing3DShowcase.tsx # Interactive 3D lifecycle showcase
+│   │   ├── LandingPage.tsx       # Public landing page
 │   │   ├── ListingActions.tsx    # Claim / cancel / edit / report / PIN
 │   │   ├── ListingCard.tsx       # Individual listing card
 │   │   ├── ListingFeed.tsx       # Responsive listing grid
 │   │   ├── ListingsMap.tsx       # Slippy-tile map with Haversine pins
 │   │   ├── ListingStatusBadge.tsx# Status pill UI
 │   │   ├── NavTabs.tsx           # Tab navigation
-│   │   ├── PickupChatPanel.tsx   # Poster ↔ Claimant messaging
+│   │   ├── PickupChatPanel.tsx   # Poster ↔ Claimant messaging + quick chips
 │   │   ├── PickupDetailsPanel.tsx# Pickup instructions view
-│   │   ├── PostListingForm.tsx   # New listing form + AI autofill
+│   │   ├── PostListingForm.tsx   # New listing form + AI autofill + safety/photo checks
 │   │   ├── ProfileModal.tsx      # User profile editor
 │   │   ├── RealtimeBanner.tsx    # Realtime status + notification toggle
-│   │   └── ResetPasswordModal.tsx# Password recovery
+│   │   ├── ResetPasswordModal.tsx# Password recovery
+│   │   └── ThemeToggle.tsx       # Light/dark theme switcher
 │   │
 │   ├── 📂 constants/
 │   │   └── categories.ts         # FOOD_CATEGORIES, DIETARY_OPTIONS, ALLERGENS
 │   │
 │   ├── 📂 hooks/                 # Custom React hooks
 │   │   ├── useAuth.ts            # Auth state + server-verify getUser()
-│   │   ├── useBrowserNotifications.ts # Web Push opt-in
-│   │   ├── useListings.ts        # Realtime + RPC feed + snapshot merge
-│   │   ├── useNowTick.ts         # 1-min clock tick for expiry UI
+│   │   ├── useBrowserNotifications.ts # Web Notification API opt-in
+│   │   ├── useListings.ts        # Realtime + RPC feed + snapshot merge + unread chat
+│   │   ├── useNowTick.ts         # 30s clock tick + visibility sync for expiry UI
 │   │   ├── useRealtimeNotice.ts  # Toast on realtime events
+│   │   ├── useTheme.ts           # Light/dark theme persistence
 │   │   └── useUserLocation.ts    # Geolocation API wrapper
 │   │
 │   ├── 📂 lib/
@@ -471,15 +481,16 @@ food-rescue/
 │   │   └── listing.ts            # Domain types: Listing, View, SortOption
 │   │
 │   ├── 📂 utils/                 # Pure utility functions
+│   │   ├── chatUnread.ts         # Unread chat count & localStorage seen state
 │   │   ├── date.ts               # Relative date + expiry helpers
 │   │   ├── geo.ts                # Haversine distance calculation
 │   │   ├── geocoding.ts          # TTL/LRU geocoding cache
-│   │   ├── imageProcessor.ts     # Magic-byte validation + resize
+│   │   ├── imageProcessor.ts     # Magic-byte validation, quality check & resize
 │   │   ├── listingFilters.ts     # Filter + sort pipeline
 │   │   ├── listingsMerge.ts      # Realtime snapshot reconciliation
-│   │   ├── mapProjection.ts      # Lat/lng → canvas projection
+│   │   ├── mapProjection.ts      # Lat/lng → viewport pixel projection
 │   │   ├── phone.ts              # E.164 phone validation
-│   │   ├── smartRescue.ts        # ML heuristics + impact analytics
+│   │   ├── smartRescue.ts        # ML heuristics, safety guard & impact analytics
 │   │   └── telemetry.ts          # PII-scrubbed event logging
 │   │
 │   ├── App.tsx                   # Root component, view routing
@@ -504,8 +515,8 @@ food-rescue/
 │   └── eval-ml.mjs               # Offline ML calibration script
 │
 ├── 📂 tests/
-│   ├── unit.test.ts              # 21 unit tests across 12 suites
-│   ├── components.test.tsx       # 8 SSR render tests
+│   ├── unit.test.ts              # 25 unit tests across 13 suites
+│   ├── components.test.tsx       # 9 SSR render tests
 │   └── ml-eval.json              # Golden dataset for ML eval
 │
 ├── 📂 docs/
@@ -536,8 +547,8 @@ food-rescue/
 |---|---|
 | Post food: name, description, quantity, category | ✅ |
 | Pickup area + time window (start/end) | ✅ |
-| Food photo upload (JPEG/PNG/WebP, magic-byte validated) | ✅ |
-| AI autofill via Gemini Vision (category, allergens) | ✅ |
+| Food photo upload (JPEG/PNG/WebP, magic-byte + quality checked) | ✅ |
+| AI autofill via Gemini Vision (category, dietary, storage, allergens) | ✅ |
 | Dietary types: vegetarian, vegan, eggetarian, non-vegetarian | ✅ |
 | Allergen tagging (6 common allergens) | ✅ |
 | Storage type: hot / refrigerated / room temp / frozen | ✅ |
@@ -551,14 +562,14 @@ food-rescue/
 | Feature | Status |
 |---|---|
 | Available feed with search + category filter | ✅ |
-| Distance filter (1–50 km radius) | ✅ |
+| Distance filter (1–10 km radius) | ✅ |
 | Sort: Newest / Ending Soon / Recommended / Nearest | ✅ |
 | Browser geolocation (Geolocation API) | ✅ |
 | Haversine straight-line distance on every card | ✅ |
 | Slippy-tile map with pinned listing locations | ✅ |
 | Geocoding with TTL + LRU cache (quota-safe) | ✅ |
 | Geocode-area Edge Function (Nominatim proxy) | ✅ |
-| Open in Apple Maps / Google Maps / OSM | ✅ |
+| Open pickup location & directions in Google Maps | ✅ |
 
 ### ⚡ Realtime & Notifications
 | Feature | Status |
@@ -577,15 +588,16 @@ food-rescue/
 | Unclaim (claimant only, within window) | ✅ |
 | Secure PIN generation for pickup handoff | ✅ |
 | PIN verification marks listing as Picked Up | ✅ |
-| Poster ↔ Claimant in-app chat | ✅ |
-| Pickup details panel (instructions, PIN) | ✅ |
+| Poster ↔ Claimant in-app chat (with unread badge & quick chips) | ✅ |
+| Pickup details panel (address & instructions) | ✅ |
 
 ### 📊 Impact & Reporting
 | Feature | Status |
 |---|---|
 | Impact dashboard (kg rescued, CO₂e saved, meals) | ✅ |
-| Smart rescue score (urgency × distance × pref) | ✅ |
+| Smart rescue score (urgency × distance × weighted pref) | ✅ |
 | Expiry-risk prediction (Brier = 0.046) | ✅ |
+| Food safety text guard (spoilage/expiry cues) | ✅ |
 | Report listing (abuse / misleading) | ✅ |
 | PII leak detection before posting | ✅ |
 | PII-scrubbed telemetry | ✅ |
@@ -694,8 +706,8 @@ All Row Level Security policies use the initPlan-optimized pattern:
 ```sql
 -- ✅ Correct — uses (select auth.uid()) for plan caching
 CREATE POLICY "owner_only" ON listings
-  FOR UPDATE TO authenticated
-  USING ((select auth.uid()) = poster_id);
+  FOR SELECT TO authenticated
+  USING ((select auth.uid()) = posted_by);
 
 -- ❌ Never use auth.role() — deprecated
 -- ❌ Never use bare auth.uid() in USING — prevents plan caching
@@ -775,7 +787,7 @@ The `vercel.json` already configures:
 
 ```bash
 npm run lint       # ESLint (TypeScript + React Hooks rules)
-npm test           # 21 unit + 8 component SSR tests (29 total)
+npm test           # 25 unit + 9 component SSR tests (34 total)
 npm run eval:ml    # ML calibration evaluation
 npx tsc -b --noEmit  # TypeScript strict type check
 npm run build      # Production bundle
@@ -789,16 +801,17 @@ npm audit --audit-level=high  # Dependency vulnerability scan
 | Geo utilities | 3 | Haversine distance calculation & formatting |
 | Date utilities | 2 | Expiry detection & local datetime formatting |
 | Phone utilities | 2 | E.164 validation, tel-href safety |
-| Image magic-byte | 1 | JPEG/PNG/WebP signature + spoof detection |
+| Image magic-byte & quality | 2 | JPEG/PNG/WebP signature + dark/blurry/low-res check |
 | Categories & labels | 1 | Category/dietary/storage validation |
 | Telemetry PII scrubbing | 1 | Email/phone/JWT redaction |
-| smartRescue & ML | 5 | Rescue score, category suggest, PII leak, impact, expiry risk |
+| smartRescue & ML | 6 | Rescue score + affinity, category suggest, PII leak, food safety guard, impact, expiry risk |
 | Listings merge | 1 | Realtime snapshot reconciliation |
 | Map projection | 1 | lat/lng → viewport pixel projection |
 | Geocoding cache | 1 | TTL, LRU eviction, QuotaExceededError |
 | Listing filters | 2 | Filter pipeline, distance, sort |
 | Theme preference | 1 | Stored & system dark/light preference resolution |
-| Component SSR | 8 | Header, Auth, Landing, ListingFeed privacy, ListingActions PIN role isolation, ImpactDashboard, Map, Theme |
+| Chat unread helpers | 2 | Unread count & localStorage last-seen persistence |
+| Component SSR | 9 | Header, Auth, Landing, ListingFeed privacy, ListingActions PIN role isolation, Chat badges/chips, ImpactDashboard, Map, Theme |
 
 ### ML Evaluation Thresholds
 
@@ -807,6 +820,8 @@ npm audit --audit-level=high  # Dependency vulnerability scan
 | Category Macro-F1 | ≥ 0.85 | **1.00** ✅ |
 | PII Recall | ≥ 0.95 | **1.00** ✅ |
 | PII False Positive Rate | ≤ 0.05 | **0.00** ✅ |
+| Food Safety Guard Recall | ≥ 0.95 | **1.00** ✅ |
+| Food Safety False Positive Rate | ≤ 0.05 | **0.00** ✅ |
 | Expiry Risk ROC-AUC | ≥ 0.90 | **1.00** ✅ |
 | Expiry Risk Brier Score | ≤ 0.20 | **0.046** ✅ |
 
@@ -828,7 +843,7 @@ npm audit --audit-level=high  # Dependency vulnerability scan
 ## 🗺️ Roadmap
 
 ### Phase 1 — Infrastructure (In Progress)
-- [ ] Apply all 5 migrations (`20261125000000`–`20261125000400`) to live Supabase DB
+- [x] Apply all 5 migrations (`20261125000000`–`20261125000400`) to live Supabase DB
 - [ ] Deploy `geocode-area` and `analyze-food-photo` Edge Functions
 - [ ] Enable `pg_cron` for automated listing archival
 - [ ] E2E tests with Playwright + axe-core a11y

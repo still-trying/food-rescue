@@ -126,7 +126,9 @@ export function computeRescueScore(
   listing: Listing,
   distanceKm: number | null,
   nowMs: number,
-  preferredCategories: ReadonlySet<string> = new Set()
+  preferredCategories:
+    | ReadonlySet<string>
+    | ReadonlyMap<string, number> = new Set()
 ): number {
   const endMs = new Date(listing.pickup_window_end).getTime()
   const hoursLeft = Math.max(0, (endMs - nowMs) / (1000 * 60 * 60))
@@ -140,8 +142,15 @@ export function computeRescueScore(
     distanceKm === null ? 15 : 35 * Math.exp(-distanceKm / 4)
 
   // Personal category affinity (0..10)
-  const affinityScore =
-    listing.category && preferredCategories.has(listing.category) ? 10 : 0
+  let affinityScore = 0
+  if (listing.category) {
+    if (preferredCategories instanceof Map) {
+      const weight = preferredCategories.get(listing.category) ?? 0
+      affinityScore = Math.max(0, Math.min(10, weight * 10))
+    } else if (preferredCategories.has(listing.category)) {
+      affinityScore = 10
+    }
+  }
 
   // Listing completeness (0..10): photo + quantity + description help rescuers decide quickly
   let completenessScore = 0
@@ -219,6 +228,85 @@ export function detectPublicPiiLeak(text: string): string[] {
   }
 
   return warnings
+}
+
+export type FoodSafetyAssessment = {
+  safe: boolean
+  severity: 'none' | 'caution' | 'high'
+  warnings: string[]
+}
+
+const HIGH_RISK_SAFETY_PATTERNS: readonly { pattern: RegExp; reason: string }[] = [
+  {
+    pattern:
+      /(?<!\bnot\s)(?<!\bno\s)\b(?:spoiled|spoilage|rotten|moldy|mouldy|mold|mould|rancid|gone\s+bad|food\s+poisoning)\b/i,
+    reason: 'mentions spoilage, mold, or unsafe food',
+  },
+  {
+    pattern:
+      /(?<!\bnot\s)\b(?:expired|past\s+expir(?:y|ation)|past\s+use[\s-]by)\b/i,
+    reason: 'mentions expired food',
+  },
+  {
+    pattern:
+      /\b(?:smells?\s+(?:bad|off|weird|sour|rotten)|slightly\s+off|tastes?\s+(?:off|sour|bad))\b/i,
+    reason: 'suggests food may smell or taste off',
+  },
+  {
+    pattern:
+      /\b(?:\d+\s+weeks?\s+old|left\s+out\s+overnight|unrefrigerated\s+overnight|stale\s+for\s+\d+\s+days?)\b/i,
+    reason: 'indicates extended unrefrigerated or multi-week storage',
+  },
+] as const
+
+const CAUTION_SAFETY_PATTERNS: readonly { pattern: RegExp; reason: string }[] = [
+  {
+    pattern: /\b(?:yesterday'?s|day[\s-]old|overnight|reheated|opened\s+pack)\b/i,
+    reason: 'Ensure the food was stored safely and note exact storage condition.',
+  },
+] as const
+
+/**
+ * Text-based Food Safety Guard that checks listing title/description for
+ * spoilage, expiration, or unsafe-handling cues before publishing.
+ */
+export function assessFoodSafetyRisk(text: string): FoodSafetyAssessment {
+  const trimmed = text.trim()
+  if (!trimmed) {
+    return { safe: true, severity: 'none', warnings: [] }
+  }
+
+  const highWarnings: string[] = []
+  for (const rule of HIGH_RISK_SAFETY_PATTERNS) {
+    if (rule.pattern.test(trimmed)) {
+      highWarnings.push(rule.reason)
+    }
+  }
+
+  if (highWarnings.length > 0) {
+    return {
+      safe: false,
+      severity: 'high',
+      warnings: highWarnings,
+    }
+  }
+
+  const cautionWarnings: string[] = []
+  for (const rule of CAUTION_SAFETY_PATTERNS) {
+    if (rule.pattern.test(trimmed)) {
+      cautionWarnings.push(rule.reason)
+    }
+  }
+
+  if (cautionWarnings.length > 0) {
+    return {
+      safe: true,
+      severity: 'caution',
+      warnings: cautionWarnings,
+    }
+  }
+
+  return { safe: true, severity: 'none', warnings: [] }
 }
 
 export type CategoryBreakdownItem = {

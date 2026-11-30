@@ -80,6 +80,16 @@
       "hasQuantity": true,
       "hasCoords": true
     }
+  ],
+  "foodSafetyCases": [
+    { "text": "Spoiled biryani smells off from 2 weeks ago", "unsafe": true },
+    { "text": "Bread with visible green mold spots", "unsafe": true },
+    { "text": "Expired milk cartons past use-by date", "unsafe": true },
+    { "text": "Cooked curry left out overnight unrefrigerated", "unsafe": true },
+    { "text": "Freshly cooked vegetable biryani packed hot, not expired", "unsafe": false },
+    { "text": "Artisan sourdough loaves baked this morning", "unsafe": false },
+    { "text": "Organic apples and bananas, fresh harvest", "unsafe": false },
+    { "text": "Sealed yogurt packs kept refrigerated", "unsafe": false }
   ]
 }
 

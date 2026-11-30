@@ -15,6 +15,7 @@ import {
   PrivateContactBox,
   PrivateDestinationBox,
 } from '../src/components/PickupDetailsPanel'
+import PickupChatPanel from '../src/components/PickupChatPanel'
 import RealtimeBanner from '../src/components/RealtimeBanner'
 import ThemeToggle from '../src/components/ThemeToggle'
 import AmbientBackground from '../src/components/AmbientBackground'
@@ -346,6 +347,50 @@ describe('React component rendering', () => {
     assert.ok(claimantHtml.includes('4-digit pickup PIN'))
     assert.ok(!claimantHtml.includes('Show Pickup PIN'))
     assert.ok(!claimantHtml.includes('Mark as Picked Up'))
+  })
+
+  it('renders unread chat badge on claimed listing cards and role-specific quick chips in PickupChatPanel', () => {
+    const nowMs = new Date('2026-11-25T12:00:00.000Z').getTime()
+    const claimed = makeListing({
+      status: 'claimed',
+      posted_by: 'donor-1',
+      claimed_by: 'claimant-1',
+    })
+
+    const feedHtml = renderToStaticMarkup(
+      <ListingFeed
+        listings={[{ listing: claimed, distanceKm: 0.5 }]}
+        currentUserId="claimant-1"
+        nowMs={nowMs}
+        pickupDetailsById={{}}
+        unreadChatById={{ 'listing-1': 2 }}
+        onRetryPickupDetails={() => {}}
+        onUpdated={() => {}}
+        onDeleted={() => {}}
+        onRepost={() => {}}
+      />
+    )
+    assert.ok(feedHtml.includes('Open Pickup Chat'))
+    assert.ok(feedHtml.includes('2 new'))
+
+    const claimantChatHtml = renderToStaticMarkup(
+      <PickupChatPanel
+        listingId="listing-1"
+        currentUserId="claimant-1"
+        donorId="donor-1"
+      />
+    )
+    assert.ok(claimantChatHtml.includes('On my way'))
+    assert.ok(claimantChatHtml.includes('Arrived at pickup'))
+
+    const donorChatHtml = renderToStaticMarkup(
+      <PickupChatPanel
+        listingId="listing-1"
+        currentUserId="donor-1"
+        donorId="donor-1"
+      />
+    )
+    assert.ok(donorChatHtml.includes('Food is ready for pickup'))
   })
 })
 

@@ -8,10 +8,18 @@ import {
 } from '../src/constants/categories'
 import { resolveInitialTheme } from '../src/hooks/useTheme'
 import type { Listing } from '../src/types/listing'
+import {
+  countUnreadMessages,
+  getChatLastSeenMs,
+  markChatSeenMs,
+} from '../src/utils/chatUnread'
 import { isListingExpired, toLocalDateTimeInputValue } from '../src/utils/date'
 import { calculateDistanceKm, formatDistance } from '../src/utils/geo'
 import { geocodeLocation } from '../src/utils/geocoding'
-import { detectImageMimeFromBytes } from '../src/utils/imageProcessor'
+import {
+  analyzeImageSample,
+  detectImageMimeFromBytes,
+} from '../src/utils/imageProcessor'
 import { filterAndSortListings } from '../src/utils/listingFilters'
 import {
   mergeListingsSnapshot,
@@ -28,6 +36,7 @@ import {
   sanitizeTelHref,
 } from '../src/utils/phone'
 import {
+  assessFoodSafetyRisk,
   computeImpactMetrics,
   computeRescueScore,
   detectPublicPiiLeak,
@@ -166,6 +175,32 @@ describe('image magic-byte validation', () => {
     assert.equal(await detectImageMimeFromBytes(png), 'image/png')
     assert.equal(await detectImageMimeFromBytes(webp), 'image/webp')
     assert.equal(await detectImageMimeFromBytes(spoofedHtml), null)
+  })
+
+  it('flags dark, blurry, or low-resolution photos and passes crisp lit frames', () => {
+    const w = 16
+    const h = 16
+    const dark = new Uint8ClampedArray(w * h * 4).fill(5)
+    const darkReport = analyzeImageSample(dark, w, h, 800, 600)
+    assert.equal(darkReport.isAcceptable, false)
+    assert.ok(darkReport.issues.some((i) => i.includes('dark')))
+
+    const lowRes = new Uint8ClampedArray(w * h * 4).fill(140)
+    const lowResReport = analyzeImageSample(lowRes, w, h, 120, 120)
+    assert.equal(lowResReport.isAcceptable, false)
+    assert.ok(lowResReport.issues.some((i) => i.includes('Low resolution')))
+
+    const crisp = new Uint8ClampedArray(w * h * 4)
+    for (let i = 0; i < w * h; i++) {
+      const val = (i + Math.floor(i / w)) % 2 === 0 ? 60 : 210
+      crisp[i * 4] = val
+      crisp[i * 4 + 1] = val
+      crisp[i * 4 + 2] = val
+      crisp[i * 4 + 3] = 255
+    }
+    const crispReport = analyzeImageSample(crisp, w, h, 1024, 768)
+    assert.equal(crispReport.isAcceptable, true)
+    assert.deepEqual(crispReport.issues, [])
   })
 })
 
@@ -314,6 +349,35 @@ describe('smartRescue & impact analytics', () => {
     assert.equal(highRisk.riskTier, 'high')
     assert.equal(lowRisk.riskTier, 'low')
     assert.ok(highRisk.riskScore > lowRisk.riskScore)
+  })
+
+  it('assesses food safety risk levels and weighted category affinity scores', () => {
+    const spoiled = assessFoodSafetyRisk('Moldy bread slightly off')
+    assert.equal(spoiled.safe, false)
+    assert.equal(spoiled.severity, 'high')
+
+    const caution = assessFoodSafetyRisk("Yesterday's cooked pasta boxes")
+    assert.equal(caution.safe, true)
+    assert.equal(caution.severity, 'caution')
+
+    const fresh = assessFoodSafetyRisk('Freshly baked sourdough, not expired')
+    assert.equal(fresh.safe, true)
+    assert.equal(fresh.severity, 'none')
+
+    const listing = makeListing({ category: 'bakery' })
+    const highWeight = computeRescueScore(
+      listing,
+      2,
+      nowMs,
+      new Map([['bakery', 1]])
+    )
+    const lowWeight = computeRescueScore(
+      listing,
+      2,
+      nowMs,
+      new Map([['bakery', 0.2]])
+    )
+    assert.ok(highWeight > lowWeight, `Expected ${highWeight} > ${lowWeight}`)
   })
 })
 
@@ -566,5 +630,37 @@ describe('theme preference resolution', () => {
     assert.equal(resolveInitialTheme('light', true), 'light')
     assert.equal(resolveInitialTheme(null, true), 'dark')
     assert.equal(resolveInitialTheme('invalid', false), 'light')
+  })
+})
+
+describe('chatUnread utilities', () => {
+  it('counts only messages from other participants newer than lastSeenMs', () => {
+    const msgs = [
+      { sender_id: 'other', created_at: '2026-11-30T10:00:00.000Z' },
+      { sender_id: 'me', created_at: '2026-11-30T10:05:00.000Z' },
+      { sender_id: 'other', created_at: '2026-11-30T10:10:00.000Z' },
+    ]
+    const seenAt = Date.parse('2026-11-30T10:02:00.000Z')
+    assert.equal(countUnreadMessages(msgs, 'me', seenAt), 1)
+    assert.equal(countUnreadMessages(msgs, 'me', 0), 2)
+  })
+
+  it('persists and reads last-seen timestamps safely from localStorage', () => {
+    const originalWindow = (globalThis as { window?: unknown }).window
+    try {
+      const storage = createMemoryStorage(false)
+      ;(globalThis as { window: { localStorage: Storage } }).window = {
+        localStorage: storage,
+      }
+      assert.equal(getChatLastSeenMs('u1', 'l1'), 0)
+      markChatSeenMs('u1', 'l1', 1_700_000_000_000)
+      assert.equal(getChatLastSeenMs('u1', 'l1'), 1_700_000_000_000)
+    } finally {
+      if (originalWindow === undefined) {
+        delete (globalThis as { window?: unknown }).window
+      } else {
+        ;(globalThis as { window?: unknown }).window = originalWindow
+      }
+    }
   })
 })

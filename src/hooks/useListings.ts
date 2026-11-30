@@ -2,6 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import type { Listing, PickupDetails, RealtimeStatus } from '../types/listing'
 import {
+  countUnreadMessages,
+  getChatLastSeenMs,
+  markChatSeenMs,
+} from '../utils/chatUnread'
+import {
   mergeListingsSnapshot,
   type RealtimeChange,
 } from '../utils/listingsMerge'
@@ -10,6 +15,7 @@ const FEED_FETCH_LIMIT = 500
 const MAX_REVISION_CACHE_SIZE = 200
 const EMPTY_LISTINGS: Listing[] = []
 const EMPTY_PICKUP_DETAILS: Record<string, PickupDetailsEntry> = {}
+const EMPTY_UNREAD_CHAT: Record<string, number> = {}
 
 export type PickupDetailsEntry = {
   userId: string
@@ -44,6 +50,9 @@ export function useListings({
   const [pickupDetailsById, setPickupDetailsById] = useState<
     Record<string, PickupDetailsEntry>
   >({})
+  const [unreadChatById, setUnreadChatById] = useState<Record<string, number>>(
+    {}
+  )
 
   const listingsRef = useRef<Listing[]>([])
   const currentUserIdRef = useRef<string | null>(userId)
@@ -51,6 +60,8 @@ export function useListings({
   const realtimeChangesRef = useRef<Map<string, RealtimeChange>>(new Map())
   const listingLoadRequestRef = useRef(0)
   const pickupDetailsInFlightRef = useRef<Set<string>>(new Set())
+  const chatCountsFetchedRef = useRef<Set<string>>(new Set())
+  const openChatIdsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     listingsRef.current = listings
@@ -292,6 +303,93 @@ export function useListings({
     [userId, fetchPickupDetailsBatch]
   )
 
+  // Batch-fetch initial unread chat counts for claimed/picked-up participant threads.
+  useEffect(() => {
+    if (!userId) {
+      chatCountsFetchedRef.current.clear()
+      openChatIdsRef.current.clear()
+      return
+    }
+
+    const activeChatIds = listings
+      .filter(
+        (listing) =>
+          (listing.status === 'claimed' || listing.status === 'picked_up') &&
+          (listing.posted_by === userId || listing.claimed_by === userId)
+      )
+      .map((listing) => listing.id)
+
+    const missingChatIds = activeChatIds.filter(
+      (id) => !chatCountsFetchedRef.current.has(`${userId}:${id}`)
+    )
+
+    if (missingChatIds.length === 0) {
+      return
+    }
+
+    for (const id of missingChatIds) {
+      chatCountsFetchedRef.current.add(`${userId}:${id}`)
+    }
+
+    let cancelled = false
+    const loadUnreadCounts = async () => {
+      const { data, error: msgError } = await supabase
+        .from('listing_messages')
+        .select('listing_id, sender_id, created_at')
+        .in('listing_id', missingChatIds)
+
+      if (cancelled || msgError || !data) {
+        return
+      }
+
+      const grouped = new Map<
+        string,
+        Array<{ sender_id: string; created_at: string }>
+      >()
+      for (const row of data) {
+        const list = grouped.get(row.listing_id) ?? []
+        list.push({ sender_id: row.sender_id, created_at: row.created_at })
+        grouped.set(row.listing_id, list)
+      }
+
+      setUnreadChatById((prev) => {
+        const next = { ...prev }
+        for (const id of missingChatIds) {
+          if (openChatIdsRef.current.has(id)) {
+            next[id] = 0
+            continue
+          }
+          const rows = grouped.get(id) ?? []
+          const seenMs = getChatLastSeenMs(userId, id)
+          next[id] = countUnreadMessages(rows, userId, seenMs)
+        }
+        return next
+      })
+    }
+
+    void loadUnreadCounts()
+    return () => {
+      cancelled = true
+    }
+  }, [listings, userId])
+
+  const handleChatToggle = useCallback(
+    (listingId: string, isOpen: boolean) => {
+      if (isOpen) {
+        openChatIdsRef.current.add(listingId)
+        if (userId) {
+          markChatSeenMs(userId, listingId)
+        }
+        setUnreadChatById((prev) =>
+          prev[listingId] ? { ...prev, [listingId]: 0 } : prev
+        )
+      } else {
+        openChatIdsRef.current.delete(listingId)
+      }
+    },
+    [userId]
+  )
+
   // Gate Supabase Realtime subscription on an authenticated user.
   useEffect(() => {
     if (!userId) {
@@ -485,6 +583,43 @@ export function useListings({
             }
           }
         )
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'listing_messages',
+          },
+          (payload) => {
+            if (!mounted) {
+              return
+            }
+            const inserted = payload.new as {
+              listing_id?: string
+              sender_id?: string
+            }
+            const activeUserId = currentUserIdRef.current
+            if (
+              !activeUserId ||
+              !inserted.listing_id ||
+              !inserted.sender_id ||
+              inserted.sender_id === activeUserId
+            ) {
+              return
+            }
+
+            if (openChatIdsRef.current.has(inserted.listing_id)) {
+              markChatSeenMs(activeUserId, inserted.listing_id)
+              return
+            }
+
+            setUnreadChatById((prev) => ({
+              ...prev,
+              [inserted.listing_id!]: (prev[inserted.listing_id!] ?? 0) + 1,
+            }))
+            showRealtimeNotice('💬 New pickup chat message received.')
+          }
+        )
 
       listingsChannel = channel
 
@@ -633,8 +768,11 @@ export function useListings({
     listingsRef.current = []
     setListings([])
     setPickupDetailsById({})
+    setUnreadChatById({})
     realtimeChangesRef.current.clear()
     pickupDetailsInFlightRef.current.clear()
+    chatCountsFetchedRef.current.clear()
+    openChatIdsRef.current.clear()
   }, [])
 
   return {
@@ -642,8 +780,10 @@ export function useListings({
     refreshing,
     realtimeStatus: userId ? realtimeStatus : 'connecting',
     pickupDetailsById: userId ? pickupDetailsById : EMPTY_PICKUP_DETAILS,
+    unreadChatById: userId ? unreadChatById : EMPTY_UNREAD_CHAT,
     loadListings,
     retryPickupDetails,
+    handleChatToggle,
     handleListingUpdated,
     handleListingCreated,
     handleListingDeleted,

@@ -104,6 +104,25 @@ try {
     scored.reduce((sum, s) => sum + (s.score - s.label) ** 2, 0) /
     scored.length
 
+  // 4. Food safety text guard recall & FPR evaluation
+  let safetyTp = 0
+  let safetyFp = 0
+  let safetyPos = 0
+  let safetyNeg = 0
+  for (const sample of dataset.foodSafetyCases) {
+    const assessment = mod.assessFoodSafetyRisk(sample.text)
+    const flagged = !assessment.safe
+    if (sample.unsafe) {
+      safetyPos += 1
+      if (flagged) safetyTp += 1
+    } else {
+      safetyNeg += 1
+      if (flagged) safetyFp += 1
+    }
+  }
+  const foodSafetyRecall = safetyTp / safetyPos
+  const foodSafetyFpr = safetyFp / safetyNeg
+
   console.log(
     JSON.stringify(
       {
@@ -112,6 +131,8 @@ try {
         piiFalsePositiveRate: Number(piiFpr.toFixed(3)),
         expiryRiskAuc: Number(auc.toFixed(3)),
         expiryRiskBrier: Number(brier.toFixed(3)),
+        foodSafetyRecall: Number(foodSafetyRecall.toFixed(3)),
+        foodSafetyFalsePositiveRate: Number(foodSafetyFpr.toFixed(3)),
       },
       null,
       2
@@ -123,6 +144,14 @@ try {
   assert.ok(piiFpr <= 0.05, `PII FPR above threshold: ${piiFpr}`)
   assert.ok(auc >= 0.9, `Expiry Risk AUC below threshold: ${auc}`)
   assert.ok(brier <= 0.2, `Expiry Risk Brier score too high: ${brier}`)
+  assert.ok(
+    foodSafetyRecall >= 0.95,
+    `Food Safety Recall below threshold: ${foodSafetyRecall}`
+  )
+  assert.ok(
+    foodSafetyFpr <= 0.05,
+    `Food Safety FPR above threshold: ${foodSafetyFpr}`
+  )
 } finally {
   rmSync(outDir, { recursive: true, force: true })
 }

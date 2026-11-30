@@ -78,6 +78,122 @@ export type PreparedPhoto = {
   extension: string
 }
 
+export type PhotoQualityReport = {
+  isAcceptable: boolean
+  issues: string[]
+  meanLuminance: number
+  edgeSharpness: number
+}
+
+const MIN_RECOMMENDED_DIM_PX = 240
+const QUALITY_SAMPLE_DIM = 64
+
+/**
+ * Pure pixel-level photo quality check (luminance exposure, resolution,
+ * and edge gradient sharpness) so callers can warn about dark or blurry photos.
+ */
+export function analyzeImageSample(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  naturalWidth: number,
+  naturalHeight: number
+): PhotoQualityReport {
+  const issues: string[] = []
+  if (naturalWidth < MIN_RECOMMENDED_DIM_PX || naturalHeight < MIN_RECOMMENDED_DIM_PX) {
+    issues.push('Low resolution photo — a clearer close-up helps rescuers.')
+  }
+
+  const pixelCount = width * height
+  if (pixelCount <= 0 || rgba.length < pixelCount * 4) {
+    return {
+      isAcceptable: issues.length === 0,
+      issues,
+      meanLuminance: 0,
+      edgeSharpness: 0,
+    }
+  }
+
+  const luma = new Float32Array(pixelCount)
+  let lumaSum = 0
+  for (let i = 0; i < pixelCount; i++) {
+    const offset = i * 4
+    const r = rgba[offset] ?? 0
+    const g = rgba[offset + 1] ?? 0
+    const b = rgba[offset + 2] ?? 0
+    const y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    luma[i] = y
+    lumaSum += y
+  }
+
+  const meanLuminance = lumaSum / pixelCount
+
+  let gradSum = 0
+  let gradSamples = 0
+  if (width >= 2 && height >= 2) {
+    for (let y = 0; y < height - 1; y++) {
+      for (let x = 0; x < width - 1; x++) {
+        const idx = y * width + x
+        const cur = luma[idx] ?? 0
+        const dx = Math.abs(cur - (luma[idx + 1] ?? cur))
+        const dy = Math.abs(cur - (luma[idx + width] ?? cur))
+        gradSum += dx + dy
+        gradSamples += 2
+      }
+    }
+  }
+
+  const edgeSharpness = gradSamples > 0 ? gradSum / gradSamples : 0
+
+  if (meanLuminance < 28) {
+    issues.push('Photo looks very dark — brighter lighting helps.')
+  } else if (meanLuminance > 242) {
+    issues.push('Photo looks overexposed — try reducing glare.')
+  }
+
+  if (width >= 8 && height >= 8 && edgeSharpness < 4.5) {
+    issues.push('Photo looks blurry or lacks food detail.')
+  }
+
+  return {
+    isAcceptable: issues.length === 0,
+    issues,
+    meanLuminance: Number(meanLuminance.toFixed(1)),
+    edgeSharpness: Number(edgeSharpness.toFixed(2)),
+  }
+}
+
+export async function assessPhotoQuality(
+  file: Blob
+): Promise<PhotoQualityReport> {
+  const image = await loadImageElement(file)
+  const sampleW = Math.min(QUALITY_SAMPLE_DIM, Math.max(1, image.naturalWidth))
+  const sampleH = Math.min(QUALITY_SAMPLE_DIM, Math.max(1, image.naturalHeight))
+
+  const canvas = document.createElement('canvas')
+  canvas.width = sampleW
+  canvas.height = sampleH
+  const ctx = canvas.getContext('2d')
+  if (!ctx) {
+    return {
+      isAcceptable: true,
+      issues: [],
+      meanLuminance: 128,
+      edgeSharpness: 10,
+    }
+  }
+
+  ctx.drawImage(image, 0, 0, sampleW, sampleH)
+  const imageData = ctx.getImageData(0, 0, sampleW, sampleH)
+  return analyzeImageSample(
+    imageData.data,
+    sampleW,
+    sampleH,
+    image.naturalWidth,
+    image.naturalHeight
+  )
+}
+
 function canvasToBlob(
   canvas: HTMLCanvasElement,
   mime: AllowedImageMime,

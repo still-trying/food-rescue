@@ -36,12 +36,24 @@ export function filterAndSortListings({
   const searchText = search.trim().toLowerCase()
   const maxDistanceKm = distanceFilter === 'all' ? null : Number(distanceFilter)
 
-  const preferredCategories = new Set<string>()
+  const categoryCounts = new Map<string, number>()
+  let maxCategoryCount = 0
   if (userId) {
     for (const item of listings) {
       if (item.claimed_by === userId && item.category) {
-        preferredCategories.add(item.category)
+        const nextCount = (categoryCounts.get(item.category) ?? 0) + 1
+        categoryCounts.set(item.category, nextCount)
+        if (nextCount > maxCategoryCount) {
+          maxCategoryCount = nextCount
+        }
       }
+    }
+  }
+
+  const preferredCategories = new Map<string, number>()
+  if (maxCategoryCount > 0) {
+    for (const [category, count] of categoryCounts) {
+      preferredCategories.set(category, 0.4 + 0.6 * (count / maxCategoryCount))
     }
   }
 

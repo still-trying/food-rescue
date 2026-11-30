@@ -25,7 +25,9 @@ type Props = {
   currentUserId: string | null
   nowMs: number
   pickupDetailsEntry?: PickupDetailsEntry
+  unreadChatCount?: number
   onRetryPickupDetails: (listingId: string) => void
+  onChatToggle?: (listingId: string, isOpen: boolean) => void
   onUpdated: (listing: Listing) => void
   onDeleted: (listingId: string) => void
   onRepost: (listing: Listing) => void
@@ -38,7 +40,9 @@ function ListingCard({
   currentUserId,
   nowMs,
   pickupDetailsEntry,
+  unreadChatCount = 0,
   onRetryPickupDetails,
+  onChatToggle,
   onUpdated,
   onDeleted,
   onRepost,
@@ -390,10 +394,19 @@ function ListingCard({
               <div className="space-y-2">
                 <button
                   type="button"
-                  onClick={() => setChatOpen((open) => !open)}
-                  className="w-full rounded-xl border border-slate-300 bg-white/90 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-emerald-500/25 dark:bg-emerald-950/60 dark:text-slate-200 dark:hover:bg-emerald-900/70"
+                  onClick={() => {
+                    const nextOpen = !chatOpen
+                    setChatOpen(nextOpen)
+                    onChatToggle?.(listing.id, nextOpen)
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white/90 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-emerald-500/25 dark:bg-emerald-950/60 dark:text-slate-200 dark:hover:bg-emerald-900/70"
                 >
-                  {chatOpen ? 'Hide Pickup Chat' : '💬 Open Pickup Chat'}
+                  <span>{chatOpen ? 'Hide Pickup Chat' : '💬 Open Pickup Chat'}</span>
+                  {!chatOpen && unreadChatCount > 0 && (
+                    <span className="rounded-full bg-green-600 px-2 py-0.5 text-[10px] font-bold text-white dark:bg-emerald-500">
+                      {unreadChatCount} new
+                    </span>
+                  )}
                 </button>
 
                 {chatOpen && (

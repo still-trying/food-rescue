@@ -178,8 +178,10 @@ function App() {
     refreshing,
     realtimeStatus,
     pickupDetailsById,
+    unreadChatById,
     loadListings,
     retryPickupDetails,
+    handleChatToggle,
     handleListingUpdated,
     handleListingCreated,
     handleListingDeleted,
@@ -587,8 +589,10 @@ function App() {
                 currentUserId={userId}
                 nowMs={nowMs}
                 pickupDetailsById={pickupDetailsById}
+                unreadChatById={unreadChatById}
                 highlightedListingId={highlightedListingId}
                 onRetryPickupDetails={retryPickupDetails}
+                onChatToggle={handleChatToggle}
                 onUpdated={handleListingUpdated}
                 onDeleted={handleListingDeleted}
                 onRepost={handleRepost}

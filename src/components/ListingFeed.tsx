@@ -9,8 +9,10 @@ type Props = {
   currentUserId: string | null
   nowMs: number
   pickupDetailsById: Record<string, PickupDetailsEntry>
+  unreadChatById?: Record<string, number>
   highlightedListingId?: string | null
   onRetryPickupDetails: (listingId: string) => void
+  onChatToggle?: (listingId: string, isOpen: boolean) => void
   onUpdated: (listing: Listing) => void
   onDeleted: (listingId: string) => void
   onRepost: (listing: Listing) => void
@@ -21,8 +23,10 @@ export default function ListingFeed({
   currentUserId,
   nowMs,
   pickupDetailsById,
+  unreadChatById = {},
   highlightedListingId = null,
   onRetryPickupDetails,
+  onChatToggle,
   onUpdated,
   onDeleted,
   onRepost,
@@ -62,8 +66,10 @@ export default function ListingFeed({
           currentUserId={currentUserId}
           nowMs={nowMs}
           pickupDetailsEntry={pickupDetailsById[listing.id]}
+          unreadChatCount={unreadChatById[listing.id] ?? 0}
           highlighted={highlightedListingId === listing.id}
           onRetryPickupDetails={onRetryPickupDetails}
+          onChatToggle={onChatToggle}
           onUpdated={onUpdated}
           onDeleted={onDeleted}
           onRepost={onRepost}

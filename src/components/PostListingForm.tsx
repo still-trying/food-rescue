@@ -12,6 +12,7 @@ import type { DietaryType, Listing, StorageType } from '../types/listing'
 import { toLocalDateTimeInputValue } from '../utils/date'
 import { geocodeLocation } from '../utils/geocoding'
 import {
+  assessPhotoQuality,
   detectImageMimeFromBytes,
   MAX_PHOTO_SIZE_BYTES,
   type PreparedPhoto,
@@ -19,6 +20,7 @@ import {
 } from '../utils/imageProcessor'
 import { isValidE164Phone, normalizePhoneE164 } from '../utils/phone'
 import {
+  assessFoodSafetyRisk,
   detectPublicPiiLeak,
   suggestCategoryFromText,
 } from '../utils/smartRescue'
@@ -37,6 +39,10 @@ type AiPhotoAutofillResponse = {
   quantity?: string
   description?: string
   safetyNotes?: string
+  dietaryType?: DietaryType | null
+  storageType?: StorageType | null
+  allergens?: string[]
+  qualityWarning?: string
 }
 
 const START_GRACE_MS = 5 * 60 * 1000
@@ -95,6 +101,7 @@ export default function PostListingForm({
 
   const [aiLoading, setAiLoading] = useState(false)
   const [aiNotice, setAiNotice] = useState('')
+  const [photoQualityIssues, setPhotoQualityIssues] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -140,6 +147,7 @@ export default function PostListingForm({
     setPhotoPreviewUrl(null)
     setPhoto(null)
     setAiNotice('')
+    setPhotoQualityIssues([])
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
@@ -188,6 +196,16 @@ export default function PostListingForm({
     previewUrlRef.current = nextUrl
     setPhotoPreviewUrl(nextUrl)
     setPhoto(selectedFile)
+    setPhotoQualityIssues([])
+
+    try {
+      const quality = await assessPhotoQuality(selectedFile)
+      if (!quality.isAcceptable) {
+        setPhotoQualityIssues(quality.issues)
+      }
+    } catch {
+      // Ignore quality analysis errors when browser canvas cannot decode metadata.
+    }
   }
 
   const handleAiAutofill = async () => {
@@ -240,6 +258,37 @@ export default function PostListingForm({
       if (data.description && !description.trim()) {
         setDescription(data.description.slice(0, 1000))
       }
+      if (
+        data.dietaryType &&
+        !dietaryType &&
+        DIETARY_OPTIONS.some((opt) => opt.value === data.dietaryType)
+      ) {
+        setDietaryType(data.dietaryType)
+      }
+      if (
+        data.storageType &&
+        !storageType &&
+        STORAGE_OPTIONS.some((opt) => opt.value === data.storageType)
+      ) {
+        setStorageType(data.storageType)
+      }
+      if (
+        Array.isArray(data.allergens) &&
+        data.allergens.length > 0 &&
+        allergens.length === 0
+      ) {
+        const validAllergens = data.allergens.filter((item) =>
+          COMMON_ALLERGENS.includes(item)
+        )
+        if (validAllergens.length > 0) {
+          setAllergens(Array.from(new Set(validAllergens)))
+        }
+      }
+      if (data.qualityWarning?.trim()) {
+        setPhotoQualityIssues((prev) =>
+          Array.from(new Set([...prev, data.qualityWarning!.trim()]))
+        )
+      }
 
       setAiNotice(
         data.safetyNotes
@@ -265,6 +314,11 @@ export default function PostListingForm({
     const descriptionWarnings = detectPublicPiiLeak(description)
     return Array.from(new Set([...locationWarnings, ...descriptionWarnings]))
   }, [location, description])
+
+  const foodSafetyAssessment = useMemo(
+    () => assessFoodSafetyRisk(`${title} ${description}`),
+    [title, description]
+  )
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -308,6 +362,13 @@ export default function PostListingForm({
 
     if (trimmedTitle.length > 100) {
       setError('Food name must be 100 characters or less.')
+      return
+    }
+
+    if (foodSafetyAssessment.severity === 'high') {
+      setError(
+        `Food safety check failed (${foodSafetyAssessment.warnings.join('; ')}). Please only share fresh, unspoiled food.`
+      )
       return
     }
 
@@ -535,6 +596,26 @@ export default function PostListingForm({
               <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
                 Keep exact addresses and phone numbers inside the private blue
                 section below so only the successful claimant can view them.
+              </p>
+            </div>
+          )}
+
+          {foodSafetyAssessment.severity !== 'none' && (
+            <div
+              role={foodSafetyAssessment.severity === 'high' ? 'alert' : 'status'}
+              className={`rounded-xl border p-4 text-sm ${
+                foodSafetyAssessment.severity === 'high'
+                  ? 'border-red-200 bg-red-50/95 text-red-800 dark:border-red-500/35 dark:bg-red-950/60 dark:text-red-200'
+                  : 'border-amber-200 bg-amber-50/95 text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/60 dark:text-amber-200'
+              }`}
+            >
+              <p className="font-semibold">
+                {foodSafetyAssessment.severity === 'high'
+                  ? '🚨 Food safety check: This listing cannot be posted'
+                  : '🥗 Food safety reminder'}
+              </p>
+              <p className="mt-1 text-xs">
+                {foodSafetyAssessment.warnings.join(' · ')}
               </p>
             </div>
           )}
@@ -816,6 +897,15 @@ export default function PostListingForm({
                     </div>
                   </div>
                 </div>
+
+                {photoQualityIssues.length > 0 && (
+                  <p
+                    className="text-xs text-amber-800 dark:text-amber-300"
+                    role="status"
+                  >
+                    📷 Photo tip: {photoQualityIssues.join(' ')}
+                  </p>
+                )}
 
                 {aiNotice && (
                   <p

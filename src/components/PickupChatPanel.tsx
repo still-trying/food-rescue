@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { markChatSeenMs } from '../utils/chatUnread'
 
 type MessageRow = {
   id: string
@@ -14,6 +15,17 @@ type Props = {
   currentUserId: string
   donorId: string
 }
+
+const CLAIMANT_QUICK_CHIPS = [
+  '🚗 On my way',
+  '📍 Arrived at pickup',
+  '🙏 Thank you!',
+] as const
+
+const DONOR_QUICK_CHIPS = [
+  '📦 Food is ready for pickup',
+  '🚪 Wait at main entrance',
+] as const
 
 export default function PickupChatPanel({
   listingId,
@@ -49,6 +61,7 @@ export default function PickupChatPanel({
       }
 
       setMessages(data ?? [])
+      markChatSeenMs(currentUserId, listingId)
       setLoading(false)
     }
 
@@ -67,6 +80,7 @@ export default function PickupChatPanel({
         (payload) => {
           if (!mounted) return
           const inserted = payload.new as MessageRow
+          markChatSeenMs(currentUserId, listingId)
           setMessages((prev) =>
             prev.some((m) => m.id === inserted.id) ? prev : [...prev, inserted]
           )
@@ -78,11 +92,10 @@ export default function PickupChatPanel({
       mounted = false
       void supabase.removeChannel(channel)
     }
-  }, [listingId])
+  }, [listingId, currentUserId])
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const trimmed = draft.trim()
+  const sendMessage = async (rawBody: string, clearDraft = false) => {
+    const trimmed = rawBody.trim()
     if (!trimmed || sending) return
 
     setError('')
@@ -98,15 +111,21 @@ export default function PickupChatPanel({
       )
 
       if (sendError || !data) {
+        const msg = sendError?.message.toLowerCase() ?? ''
         setError(
-          sendError?.message.toLowerCase().includes('could not find')
+          msg.includes('could not find')
             ? 'In-app chat requires applying the latest Supabase migration.'
-            : 'Unable to send message. Please try again.'
+            : msg.includes('rate limit')
+              ? 'Slow down a bit — maximum 10 messages per minute.'
+              : 'Unable to send message. Please try again.'
         )
         return
       }
 
-      setDraft('')
+      if (clearDraft) {
+        setDraft('')
+      }
+      markChatSeenMs(currentUserId, listingId)
       setMessages((prev) =>
         prev.some((m) => m.id === data.id) ? prev : [...prev, data]
       )
@@ -116,6 +135,14 @@ export default function PickupChatPanel({
       setSending(false)
     }
   }
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault()
+    await sendMessage(draft, true)
+  }
+
+  const quickChips =
+    currentUserId === donorId ? DONOR_QUICK_CHIPS : CLAIMANT_QUICK_CHIPS
 
   if (unavailableNotice) {
     return (
@@ -170,6 +197,20 @@ export default function PickupChatPanel({
           {error}
         </p>
       )}
+
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        {quickChips.map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            disabled={sending}
+            onClick={() => void sendMessage(chip, false)}
+            className="rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-800 transition hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-500/30 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/70"
+          >
+            {chip}
+          </button>
+        ))}
+      </div>
 
       <form onSubmit={(e) => void handleSend(e)} className="mt-2 flex gap-2">
         <input
