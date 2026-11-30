@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import type { Listing, PickupDetails, RealtimeStatus } from '../types/listing'
+import type {
+  Listing,
+  PickupDetails,
+  RealtimeStatus,
+  UserTrustSummary,
+} from '../types/listing'
 import {
   countUnreadMessages,
   getChatLastSeenMs,
@@ -16,6 +21,8 @@ const MAX_REVISION_CACHE_SIZE = 200
 const EMPTY_LISTINGS: Listing[] = []
 const EMPTY_PICKUP_DETAILS: Record<string, PickupDetailsEntry> = {}
 const EMPTY_UNREAD_CHAT: Record<string, number> = {}
+const EMPTY_TRUST_SUMMARIES: Record<string, UserTrustSummary> = {}
+const EMPTY_BLOCKED_IDS = new Set<string>()
 
 export type PickupDetailsEntry = {
   userId: string
@@ -53,6 +60,12 @@ export function useListings({
   const [unreadChatById, setUnreadChatById] = useState<Record<string, number>>(
     {}
   )
+  const [trustSummaryByUserId, setTrustSummaryByUserId] = useState<
+    Record<string, UserTrustSummary>
+  >({})
+  const [blockedUserIds, setBlockedUserIds] = useState<Set<string>>(
+    () => new Set()
+  )
 
   const listingsRef = useRef<Listing[]>([])
   const currentUserIdRef = useRef<string | null>(userId)
@@ -62,6 +75,7 @@ export function useListings({
   const pickupDetailsInFlightRef = useRef<Set<string>>(new Set())
   const chatCountsFetchedRef = useRef<Set<string>>(new Set())
   const openChatIdsRef = useRef<Set<string>>(new Set())
+  const trustFetchedRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     listingsRef.current = listings
@@ -764,15 +778,146 @@ export function useListings({
     [recordRealtimeChange]
   )
 
+  const refreshTrustSummaries = useCallback(
+    async (userIds: string[]) => {
+      if (!userId || userIds.length === 0) {
+        return
+      }
+
+      const uniqueIds = Array.from(new Set(userIds)).slice(0, 100)
+      const { data, error: rpcError } = await supabase.rpc(
+        'get_user_trust_summaries',
+        { p_user_ids: uniqueIds }
+      )
+
+      if (rpcError || !Array.isArray(data)) {
+        return
+      }
+
+      setTrustSummaryByUserId((prev) => {
+        const next = { ...prev }
+        for (const row of data) {
+          next[row.user_id] = row
+        }
+        return next
+      })
+    },
+    [userId]
+  )
+
+  // Batch-load public trust/reputation summaries for posters & claimants in feed.
+  useEffect(() => {
+    if (!userId) {
+      trustFetchedRef.current.clear()
+      return
+    }
+
+    const candidateUserIds = new Set<string>([userId])
+    for (const listing of listings) {
+      candidateUserIds.add(listing.posted_by)
+      if (listing.claimed_by) {
+        candidateUserIds.add(listing.claimed_by)
+      }
+    }
+
+    const missingUserIds = Array.from(candidateUserIds).filter(
+      (id) => !trustFetchedRef.current.has(`${userId}:${id}`)
+    )
+
+    if (missingUserIds.length === 0) {
+      return
+    }
+
+    for (const id of missingUserIds) {
+      trustFetchedRef.current.add(`${userId}:${id}`)
+    }
+
+    void refreshTrustSummaries(missingUserIds)
+  }, [listings, userId, refreshTrustSummaries])
+
+  // Load current user's blocked user IDs for feed filtering and safety.
+  useEffect(() => {
+    if (!userId) {
+      return
+    }
+
+    let cancelled = false
+    const loadBlocks = async () => {
+      const { data, error: blockError } = await supabase
+        .from('user_blocks')
+        .select('blocked_id')
+        .eq('blocker_id', userId)
+
+      if (cancelled || blockError || !data) {
+        return
+      }
+
+      setBlockedUserIds(new Set(data.map((row) => row.blocked_id)))
+    }
+
+    void loadBlocks()
+    return () => {
+      cancelled = true
+    }
+  }, [userId])
+
+  const blockUser = useCallback(
+    async (targetUserId: string): Promise<boolean> => {
+      if (!userId || targetUserId === userId) {
+        return false
+      }
+      const { error: rpcError } = await supabase.rpc('block_user', {
+        p_target_user_id: targetUserId,
+      })
+      if (rpcError) {
+        onError('Unable to block this user right now.')
+        return false
+      }
+      setBlockedUserIds((prev) => {
+        const next = new Set(prev)
+        next.add(targetUserId)
+        return next
+      })
+      showRealtimeNotice('🚫 User blocked. Their listings are now hidden.')
+      return true
+    },
+    [userId, onError, showRealtimeNotice]
+  )
+
+  const unblockUser = useCallback(
+    async (targetUserId: string): Promise<boolean> => {
+      if (!userId || targetUserId === userId) {
+        return false
+      }
+      const { error: rpcError } = await supabase.rpc('unblock_user', {
+        p_target_user_id: targetUserId,
+      })
+      if (rpcError) {
+        onError('Unable to unblock this user right now.')
+        return false
+      }
+      setBlockedUserIds((prev) => {
+        const next = new Set(prev)
+        next.delete(targetUserId)
+        return next
+      })
+      return true
+    },
+    [userId, onError]
+  )
+
   const resetListingsState = useCallback(() => {
     listingsRef.current = []
     setListings([])
     setPickupDetailsById({})
     setUnreadChatById({})
+    setTrustSummaryByUserId({})
+    setBlockedUserIds(new Set())
     realtimeChangesRef.current.clear()
     pickupDetailsInFlightRef.current.clear()
     chatCountsFetchedRef.current.clear()
     openChatIdsRef.current.clear()
+    trustFetchedRef.current.clear()
   }, [])
 
   return {
@@ -781,9 +926,14 @@ export function useListings({
     realtimeStatus: userId ? realtimeStatus : 'connecting',
     pickupDetailsById: userId ? pickupDetailsById : EMPTY_PICKUP_DETAILS,
     unreadChatById: userId ? unreadChatById : EMPTY_UNREAD_CHAT,
+    trustSummaryByUserId: userId ? trustSummaryByUserId : EMPTY_TRUST_SUMMARIES,
+    blockedUserIds: userId ? blockedUserIds : EMPTY_BLOCKED_IDS,
     loadListings,
     retryPickupDetails,
     handleChatToggle,
+    refreshTrustSummaries,
+    blockUser,
+    unblockUser,
     handleListingUpdated,
     handleListingCreated,
     handleListingDeleted,

@@ -6,10 +6,11 @@ import {
 } from '../constants/categories'
 import type { PickupDetailsEntry } from '../hooks/useListings'
 import { supabase } from '../lib/supabase'
-import type { Listing } from '../types/listing'
+import type { Listing, UserTrustSummary } from '../types/listing'
 import { formatDateTime, isListingExpired } from '../utils/date'
 import { formatDistance } from '../utils/geo'
 import { isEndingSoon, predictExpiryRisk } from '../utils/smartRescue'
+import { formatPublicUserName, formatTrustBadgeText } from '../utils/trust'
 import EditListingModal from './EditListingModal'
 import ListingActions from './ListingActions'
 import ListingStatusBadge from './ListingStatusBadge'
@@ -26,8 +27,11 @@ type Props = {
   nowMs: number
   pickupDetailsEntry?: PickupDetailsEntry
   unreadChatCount?: number
+  donorTrustSummary?: UserTrustSummary | null
   onRetryPickupDetails: (listingId: string) => void
   onChatToggle?: (listingId: string, isOpen: boolean) => void
+  onOpenPublicProfile?: (userId: string) => void
+  onRated?: (rateeUserId: string) => void
   onUpdated: (listing: Listing) => void
   onDeleted: (listingId: string) => void
   onRepost: (listing: Listing) => void
@@ -41,8 +45,11 @@ function ListingCard({
   nowMs,
   pickupDetailsEntry,
   unreadChatCount = 0,
+  donorTrustSummary = null,
   onRetryPickupDetails,
   onChatToggle,
+  onOpenPublicProfile,
+  onRated,
   onUpdated,
   onDeleted,
   onRepost,
@@ -191,6 +198,25 @@ function ListingCard({
               {listing.quantity}
             </p>
           )}
+
+          {onOpenPublicProfile ? (
+            <button
+              type="button"
+              onClick={() => onOpenPublicProfile(listing.posted_by)}
+              className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/90 bg-slate-50/90 px-2.5 py-1 text-left text-xs font-medium text-slate-700 transition hover:border-green-400 hover:bg-green-50/80 dark:border-emerald-500/20 dark:bg-emerald-950/50 dark:text-slate-200 dark:hover:border-emerald-400/40"
+            >
+              <span>👤 {formatPublicUserName(donorTrustSummary)}</span>
+              {donorTrustSummary?.is_verified && (
+                <span className="font-bold text-blue-600 dark:text-sky-400">
+                  ✓
+                </span>
+              )}
+              <span className="text-slate-400 dark:text-slate-500">·</span>
+              <span className="text-slate-500 dark:text-slate-300">
+                {formatTrustBadgeText(donorTrustSummary)}
+              </span>
+            </button>
+          ) : null}
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -437,6 +463,7 @@ function ListingCard({
             onDeleted={onDeleted}
             onEdit={() => setEditOpen(true)}
             onRepost={onRepost}
+            onRated={onRated}
             onError={setError}
             refreshListing={refreshListing}
           />

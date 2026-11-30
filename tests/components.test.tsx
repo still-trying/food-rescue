@@ -16,6 +16,7 @@ import {
   PrivateDestinationBox,
 } from '../src/components/PickupDetailsPanel'
 import PickupChatPanel from '../src/components/PickupChatPanel'
+import PublicProfileModal from '../src/components/PublicProfileModal'
 import RealtimeBanner from '../src/components/RealtimeBanner'
 import ThemeToggle from '../src/components/ThemeToggle'
 import AmbientBackground from '../src/components/AmbientBackground'
@@ -391,6 +392,63 @@ describe('React component rendering', () => {
       />
     )
     assert.ok(donorChatHtml.includes('Food is ready for pickup'))
+  })
+
+  it('renders PublicProfileModal, donor trust pill, and post-pickup star rating UI', () => {
+    const profileHtml = renderToStaticMarkup(
+      <PublicProfileModal
+        targetUserId="donor-1"
+        currentUserId="claimant-1"
+        isBlocked={false}
+        onBlockUser={async () => true}
+        onUnblockUser={async () => true}
+        onClose={() => {}}
+        summary={{
+          user_id: 'donor-1',
+          display_name: 'Asha',
+          organization_name: 'Hope Kitchen',
+          organization_type: 'restaurant',
+          bio: 'Sharing fresh evening surplus meals.',
+          is_verified: true,
+          member_since: '2026-01-15T00:00:00.000Z',
+          posted_count: 14,
+          donated_rescues_count: 12,
+          claimed_count: 2,
+          picked_up_claims_count: 2,
+          avg_rating: 4.9,
+          rating_count: 8,
+          reliability_pct: 96,
+        }}
+      />
+    )
+    assert.ok(profileHtml.includes('Hope Kitchen'))
+    assert.ok(profileHtml.includes('Verified Organization'))
+    assert.ok(profileHtml.includes('4.9 (8)'))
+    assert.ok(profileHtml.includes('96% reliable'))
+    assert.ok(profileHtml.includes('Block User'))
+
+    const pickedUp = makeListing({
+      status: 'picked_up',
+      posted_by: 'donor-1',
+      claimed_by: 'claimant-1',
+    })
+    const actionsHtml = renderToStaticMarkup(
+      <ListingActions
+        listing={pickedUp}
+        currentUserId="claimant-1"
+        isOwner={false}
+        isClaimant
+        isExpired={false}
+        onUpdated={() => {}}
+        onDeleted={() => {}}
+        onEdit={() => {}}
+        onRepost={() => {}}
+        onError={() => {}}
+        refreshListing={async () => true}
+      />
+    )
+    assert.ok(actionsHtml.includes('Rate donor experience'))
+    assert.ok(actionsHtml.includes('Rate 5 stars'))
   })
 })
 

@@ -1,10 +1,12 @@
 import type {
   DietaryType,
   Listing,
+  ListingRating,
   OrganizationType,
   ReportReason,
   StorageType,
   UserProfile,
+  UserTrustSummary,
 } from './listing'
 
 export type Database = {
@@ -125,6 +127,7 @@ export type Database = {
           display_name?: string | null
           organization_name?: string | null
           organization_type?: OrganizationType | null
+          bio?: string | null
           is_verified?: boolean
           updated_at?: string
         }
@@ -132,8 +135,40 @@ export type Database = {
           display_name?: string | null
           organization_name?: string | null
           organization_type?: OrganizationType | null
+          bio?: string | null
           updated_at?: string
         }
+        Relationships: []
+      }
+      listing_ratings: {
+        Row: ListingRating
+        Insert: {
+          id?: string
+          listing_id: string
+          rater_id: string
+          ratee_id: string
+          score: number
+          comment?: string | null
+          created_at?: string
+        }
+        Update: {
+          score?: number
+          comment?: string | null
+        }
+        Relationships: []
+      }
+      user_blocks: {
+        Row: {
+          blocker_id: string
+          blocked_id: string
+          created_at: string
+        }
+        Insert: {
+          blocker_id: string
+          blocked_id: string
+          created_at?: string
+        }
+        Update: Record<string, never>
         Relationships: []
       }
     }
@@ -250,6 +285,32 @@ export type Database = {
           p_window_seconds: number
         }
         Returns: boolean
+      }
+      submit_listing_rating: {
+        Args: {
+          p_listing_id: string
+          p_score: number
+          p_comment?: string | null
+        }
+        Returns: ListingRating
+      }
+      block_user: {
+        Args: {
+          p_target_user_id: string
+        }
+        Returns: boolean
+      }
+      unblock_user: {
+        Args: {
+          p_target_user_id: string
+        }
+        Returns: boolean
+      }
+      get_user_trust_summaries: {
+        Args: {
+          p_user_ids: string[]
+        }
+        Returns: UserTrustSummary[]
       }
     }
   }

@@ -14,6 +14,7 @@ import LandingPage from './components/LandingPage'
 import ListingFeed from './components/ListingFeed'
 import NavTabs from './components/NavTabs'
 import ProfileModal from './components/ProfileModal'
+import PublicProfileModal from './components/PublicProfileModal'
 import RealtimeBanner from './components/RealtimeBanner'
 import ResetPasswordModal from './components/ResetPasswordModal'
 import { useAuth } from './hooks/useAuth'
@@ -95,6 +96,9 @@ function App() {
   const [sortBy, setSortBy] = useState<SortOption>('recommended')
   const [distanceFilter, setDistanceFilter] = useState<DistanceFilter>('all')
   const [profileOpen, setProfileOpen] = useState(false)
+  const [publicProfileUserId, setPublicProfileUserId] = useState<string | null>(
+    null
+  )
   const [error, setError] = useState('')
 
   const { theme, toggleTheme } = useTheme()
@@ -142,6 +146,7 @@ function App() {
 
   const handleSignedOutCleanup = useCallback(() => {
     setProfileOpen(false)
+    setPublicProfileUserId(null)
     resetUiFilters()
     clearStoredLocation()
     clearRealtimeNotice()
@@ -179,9 +184,14 @@ function App() {
     realtimeStatus,
     pickupDetailsById,
     unreadChatById,
+    trustSummaryByUserId,
+    blockedUserIds,
     loadListings,
     retryPickupDetails,
     handleChatToggle,
+    refreshTrustSummaries,
+    blockUser,
+    unblockUser,
     handleListingUpdated,
     handleListingCreated,
     handleListingDeleted,
@@ -294,6 +304,7 @@ function App() {
       sortBy,
       userLocation,
       nowMs,
+      blockedUserIds,
     })
   }, [
     listings,
@@ -305,6 +316,7 @@ function App() {
     sortBy,
     userLocation,
     nowMs,
+    blockedUserIds,
   ])
 
   if (loading) {
@@ -361,7 +373,23 @@ function App() {
         <ProfileModal
           userId={userId}
           userEmail={userEmail}
+          trustSummary={trustSummaryByUserId[userId] ?? null}
+          blockedUserIds={blockedUserIds}
+          onUnblockUser={unblockUser}
+          onProfileSaved={() => void refreshTrustSummaries([userId])}
           onClose={() => setProfileOpen(false)}
+        />
+      )}
+
+      {publicProfileUserId && (
+        <PublicProfileModal
+          targetUserId={publicProfileUserId}
+          currentUserId={userId}
+          summary={trustSummaryByUserId[publicProfileUserId] ?? null}
+          isBlocked={blockedUserIds.has(publicProfileUserId)}
+          onBlockUser={blockUser}
+          onUnblockUser={unblockUser}
+          onClose={() => setPublicProfileUserId(null)}
         />
       )}
 
@@ -590,9 +618,12 @@ function App() {
                 nowMs={nowMs}
                 pickupDetailsById={pickupDetailsById}
                 unreadChatById={unreadChatById}
+                trustSummaryByUserId={trustSummaryByUserId}
                 highlightedListingId={highlightedListingId}
                 onRetryPickupDetails={retryPickupDetails}
                 onChatToggle={handleChatToggle}
+                onOpenPublicProfile={setPublicProfileUserId}
+                onRated={(rateeId) => void refreshTrustSummaries([rateeId])}
                 onUpdated={handleListingUpdated}
                 onDeleted={handleListingDeleted}
                 onRepost={handleRepost}

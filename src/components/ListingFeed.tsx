@@ -1,5 +1,9 @@
 import type { PickupDetailsEntry } from '../hooks/useListings'
-import type { Listing, ListingWithDistance } from '../types/listing'
+import type {
+  Listing,
+  ListingWithDistance,
+  UserTrustSummary,
+} from '../types/listing'
 import ListingCard from './ListingCard'
 
 export type { ListingWithDistance }
@@ -10,9 +14,12 @@ type Props = {
   nowMs: number
   pickupDetailsById: Record<string, PickupDetailsEntry>
   unreadChatById?: Record<string, number>
+  trustSummaryByUserId?: Record<string, UserTrustSummary>
   highlightedListingId?: string | null
   onRetryPickupDetails: (listingId: string) => void
   onChatToggle?: (listingId: string, isOpen: boolean) => void
+  onOpenPublicProfile?: (userId: string) => void
+  onRated?: (rateeUserId: string) => void
   onUpdated: (listing: Listing) => void
   onDeleted: (listingId: string) => void
   onRepost: (listing: Listing) => void
@@ -24,9 +31,12 @@ export default function ListingFeed({
   nowMs,
   pickupDetailsById,
   unreadChatById = {},
+  trustSummaryByUserId = {},
   highlightedListingId = null,
   onRetryPickupDetails,
   onChatToggle,
+  onOpenPublicProfile,
+  onRated,
   onUpdated,
   onDeleted,
   onRepost,
@@ -67,9 +77,12 @@ export default function ListingFeed({
           nowMs={nowMs}
           pickupDetailsEntry={pickupDetailsById[listing.id]}
           unreadChatCount={unreadChatById[listing.id] ?? 0}
+          donorTrustSummary={trustSummaryByUserId[listing.posted_by] ?? null}
           highlighted={highlightedListingId === listing.id}
           onRetryPickupDetails={onRetryPickupDetails}
           onChatToggle={onChatToggle}
+          onOpenPublicProfile={onOpenPublicProfile}
+          onRated={onRated}
           onUpdated={onUpdated}
           onDeleted={onDeleted}
           onRepost={onRepost}

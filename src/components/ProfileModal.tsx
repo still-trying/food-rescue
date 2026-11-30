@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import type { OrganizationType } from '../types/listing'
+import type { OrganizationType, UserTrustSummary } from '../types/listing'
+import { formatTrustBadgeText } from '../utils/trust'
 
 type Props = {
   userId: string
   userEmail: string | null
+  trustSummary?: UserTrustSummary | null
+  blockedUserIds?: ReadonlySet<string>
+  onUnblockUser?: (userId: string) => Promise<boolean>
+  onProfileSaved?: () => void
   onClose: () => void
 }
 
@@ -20,12 +25,17 @@ const ORG_TYPES: readonly { value: OrganizationType; label: string }[] = [
 export default function ProfileModal({
   userId,
   userEmail,
+  trustSummary = null,
+  blockedUserIds,
+  onUnblockUser,
+  onProfileSaved,
   onClose,
 }: Props) {
   const [displayName, setDisplayName] = useState('')
   const [organizationName, setOrganizationName] = useState('')
   const [organizationType, setOrganizationType] =
     useState<OrganizationType>('individual')
+  const [bio, setBio] = useState('')
   const [isVerified, setIsVerified] = useState(false)
   const [hasExistingProfile, setHasExistingProfile] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -58,6 +68,7 @@ export default function ProfileModal({
         setDisplayName(data.display_name ?? '')
         setOrganizationName(data.organization_name ?? '')
         setOrganizationType(data.organization_type ?? 'individual')
+        setBio(data.bio ?? '')
         setIsVerified(data.is_verified)
       }
       setLoading(false)
@@ -83,6 +94,7 @@ export default function ProfileModal({
         display_name: displayName.trim() || null,
         organization_name: organizationName.trim() || null,
         organization_type: organizationType,
+        bio: bio.trim() || null,
         updated_at: new Date().toISOString(),
       }
 
@@ -92,13 +104,14 @@ export default function ProfileModal({
 
       if (saveError) {
         setError(
-          'Unable to save profile. Ensure the `profiles` migration is applied.'
+          'Unable to save profile. Ensure the latest `profiles` migrations are applied.'
         )
         return
       }
 
       setHasExistingProfile(true)
       setSavedNotice('Profile saved successfully.')
+      onProfileSaved?.()
     } catch {
       setError('Something went wrong while saving your profile.')
     } finally {
@@ -136,7 +149,7 @@ export default function ProfileModal({
           </button>
         </div>
 
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap gap-2">
           {isVerified ? (
             <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800 dark:border-sky-500/30 dark:bg-sky-950/70 dark:text-sky-300">
               ✓ Verified Organization
@@ -144,6 +157,11 @@ export default function ProfileModal({
           ) : (
             <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-emerald-500/20 dark:bg-emerald-950/60 dark:text-slate-300">
               Standard Community Account
+            </span>
+          )}
+          {trustSummary && (
+            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/60 dark:text-emerald-300">
+              {formatTrustBadgeText(trustSummary)}
             </span>
           )}
         </div>
@@ -216,6 +234,52 @@ export default function ProfileModal({
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-green-600 dark:border-emerald-500/25 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-emerald-400"
               />
             </div>
+
+            <div>
+              <label
+                htmlFor="profile-bio"
+                className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Short Bio (optional, visible on public profile)
+              </label>
+              <textarea
+                id="profile-bio"
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                rows={2}
+                maxLength={240}
+                placeholder="Share a brief note about your kitchen or community work..."
+                disabled={saving}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-green-600 dark:border-emerald-500/25 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-emerald-400"
+              />
+            </div>
+
+            {blockedUserIds && blockedUserIds.size > 0 && onUnblockUser && (
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/90 p-3 dark:border-emerald-500/20 dark:bg-emerald-950/40">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Blocked Users ({blockedUserIds.size})
+                </p>
+                <div className="mt-2 space-y-1.5">
+                  {Array.from(blockedUserIds).map((blockedId) => (
+                    <div
+                      key={blockedId}
+                      className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300"
+                    >
+                      <span className="truncate font-mono">
+                        {blockedId.slice(0, 8)}...
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void onUnblockUser(blockedId)}
+                        className="font-semibold text-green-700 underline hover:text-green-900 dark:text-emerald-400"
+                      >
+                        Unblock
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {error && (
               <div

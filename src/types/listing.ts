@@ -25,8 +25,36 @@ export type UserProfile = {
   display_name: string | null
   organization_name: string | null
   organization_type: OrganizationType | null
+  bio?: string | null
   is_verified: boolean
   updated_at: string
+}
+
+export type UserTrustSummary = {
+  user_id: string
+  display_name: string | null
+  organization_name: string | null
+  organization_type: OrganizationType | null
+  bio: string | null
+  is_verified: boolean
+  member_since: string
+  posted_count: number
+  donated_rescues_count: number
+  claimed_count: number
+  picked_up_claims_count: number
+  avg_rating: number | null
+  rating_count: number
+  reliability_pct: number | null
+}
+
+export type ListingRating = {
+  id: string
+  listing_id: string
+  rater_id: string
+  ratee_id: string
+  score: number
+  comment: string | null
+  created_at: string
 }
 
 export type Listing = {

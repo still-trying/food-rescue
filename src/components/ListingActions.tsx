@@ -20,6 +20,7 @@ type Props = {
   onDeleted: (listingId: string) => void
   onEdit: () => void
   onRepost: (listing: Listing) => void
+  onRated?: (rateeUserId: string) => void
   onError: (message: string) => void
   refreshListing: () => Promise<boolean>
 }
@@ -34,6 +35,7 @@ export default function ListingActions({
   onDeleted,
   onEdit,
   onRepost,
+  onRated,
   onError,
   refreshListing,
 }: Props) {
@@ -52,6 +54,11 @@ export default function ListingActions({
   const [reportDetails, setReportDetails] = useState('')
   const [reporting, setReporting] = useState(false)
   const [reportSubmitted, setReportSubmitted] = useState(false)
+
+  const [ratingScore, setRatingScore] = useState<number>(5)
+  const [ratingComment, setRatingComment] = useState('')
+  const [submittingRating, setSubmittingRating] = useState(false)
+  const [ratingSubmitted, setRatingSubmitted] = useState(false)
 
   const handleClaim = async () => {
     if (!currentUserId) {
@@ -275,6 +282,37 @@ export default function ListingActions({
     }
   }
 
+  const handleRatingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if ((!isOwner && !isClaimant) || submittingRating) return
+    onError('')
+    setSubmittingRating(true)
+    try {
+      const { error: rpcError } = await supabase.rpc('submit_listing_rating', {
+        p_listing_id: listing.id,
+        p_score: ratingScore,
+        p_comment: ratingComment.trim() || null,
+      })
+      if (rpcError) {
+        onError(
+          rpcError.message.toLowerCase().includes('could not find')
+            ? 'Ratings require applying migration `20261125000500`.'
+            : 'Unable to save rating right now.'
+        )
+        return
+      }
+      setRatingSubmitted(true)
+      const rateeId = isOwner ? listing.claimed_by : listing.posted_by
+      if (rateeId) {
+        onRated?.(rateeId)
+      }
+    } catch {
+      onError('Something went wrong while submitting your rating.')
+    } finally {
+      setSubmittingRating(false)
+    }
+  }
+
   return (
     <div className="space-y-3">
       {listing.status === 'available' && !isExpired && (
@@ -471,8 +509,66 @@ export default function ListingActions({
       )}
 
       {listing.status === 'picked_up' && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3 text-center text-sm font-semibold text-slate-600 dark:border-emerald-500/20 dark:bg-emerald-950/45 dark:text-emerald-200">
-          🎉 Food successfully rescued
+        <div className="space-y-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3 text-center text-sm font-semibold text-slate-600 dark:border-emerald-500/20 dark:bg-emerald-950/45 dark:text-emerald-200">
+            🎉 Food successfully rescued
+          </div>
+
+          {(isOwner || isClaimant) &&
+            (ratingSubmitted ? (
+              <p className="text-center text-xs font-medium text-green-700 dark:text-emerald-300">
+                ✓ Rating saved ({ratingScore}★). Thank you for building community trust!
+              </p>
+            ) : (
+              <form
+                onSubmit={(e) => void handleRatingSubmit(e)}
+                className="rounded-xl border border-amber-200/80 bg-amber-50/80 p-3 dark:border-amber-500/25 dark:bg-amber-950/40"
+              >
+                <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                  ⭐ Rate {isOwner ? 'claimant reliability' : 'donor experience'}
+                </p>
+                <div className="mt-2 flex items-center gap-1.5">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setRatingScore(star)}
+                      aria-label={`Rate ${star} star${star === 1 ? '' : 's'}`}
+                      aria-pressed={ratingScore === star}
+                      className={`rounded-lg px-2 py-1 text-xs font-bold transition ${
+                        star <= ratingScore
+                          ? 'bg-amber-400 text-amber-950'
+                          : 'bg-white text-slate-400 dark:bg-slate-900'
+                      }`}
+                    >
+                      ★
+                    </button>
+                  ))}
+                  <span className="ml-1 text-xs font-medium text-amber-900 dark:text-amber-200">
+                    {ratingScore}/5
+                  </span>
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    type="text"
+                    value={ratingComment}
+                    onChange={(e) => setRatingComment(e.target.value)}
+                    maxLength={240}
+                    placeholder="Optional short note..."
+                    disabled={submittingRating}
+                    aria-label="Rating comment"
+                    className="flex-1 rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-amber-500 dark:border-amber-500/30 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submittingRating}
+                    className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                  >
+                    {submittingRating ? '...' : 'Rate'}
+                  </button>
+                </div>
+              </form>
+            ))}
         </div>
       )}
 

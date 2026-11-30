@@ -5,7 +5,7 @@
 
 begin;
 
-select plan(13);
+select plan(19);
 
 -- 1. Verify RLS is enabled on sensitive tables
 select ok(
@@ -105,6 +105,52 @@ select ok(
       and array_to_string(p.proconfig, ',') like '%search_path=public%'
   ),
   'check_edge_rate_limit must be SECURITY DEFINER with fixed search_path'
+);
+
+select ok(
+  (select relrowsecurity from pg_class where oid = 'public.listing_ratings'::regclass),
+  'RLS must be enabled on public.listing_ratings'
+);
+
+select ok(
+  (select relrowsecurity from pg_class where oid = 'public.user_blocks'::regclass),
+  'RLS must be enabled on public.user_blocks'
+);
+
+select ok(
+  not has_table_privilege('authenticated', 'public.listing_ratings', 'INSERT'),
+  'authenticated role cannot INSERT directly into listing_ratings'
+);
+
+select ok(
+  not has_table_privilege('authenticated', 'public.user_blocks', 'INSERT'),
+  'authenticated role cannot INSERT directly into user_blocks'
+);
+
+select ok(
+  exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = 'submit_listing_rating'
+      and p.prosecdef = true
+      and array_to_string(p.proconfig, ',') like '%search_path=public%'
+  ),
+  'submit_listing_rating must be SECURITY DEFINER with fixed search_path'
+);
+
+select ok(
+  exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = 'get_user_trust_summaries'
+      and p.prosecdef = true
+      and array_to_string(p.proconfig, ',') like '%search_path=public%'
+  ),
+  'get_user_trust_summaries must be SECURITY DEFINER with fixed search_path'
 );
 
 select * from finish();

@@ -44,6 +44,11 @@ import {
   predictExpiryRisk,
   suggestCategoryFromText,
 } from '../src/utils/smartRescue'
+import {
+  formatOrganizationType,
+  formatPublicUserName,
+  formatTrustBadgeText,
+} from '../src/utils/trust'
 import { scrubPii } from '../src/utils/telemetry'
 
 function makeListing(overrides: Partial<Listing> = {}): Listing {
@@ -621,6 +626,20 @@ describe('listingFilters', () => {
     })
     assert.equal(recommended[0]?.listing.id, 'near')
     assert.ok((recommended[0]?.rescueScore ?? 0) > (recommended[1]?.rescueScore ?? 0))
+
+    const unblocked = filterAndSortListings({
+      listings: [activeNear, activeFarNoCoords],
+      view: 'available',
+      userId: 'user-1',
+      search: '',
+      categoryFilter: 'all',
+      distanceFilter: 'all',
+      sortBy: 'newest',
+      userLocation: null,
+      nowMs,
+      blockedUserIds: new Set(['donor-1']),
+    })
+    assert.equal(unblocked.length, 0)
   })
 })
 
@@ -662,5 +681,35 @@ describe('chatUnread utilities', () => {
         ;(globalThis as { window?: unknown }).window = originalWindow
       }
     }
+  })
+})
+
+describe('trust & reputation utilities', () => {
+  it('formats organization types, public names, and reliability badges', () => {
+    assert.equal(formatOrganizationType('ngo'), 'NGO / Shelter')
+    assert.equal(
+      formatPublicUserName({
+        display_name: 'Asha',
+        organization_name: 'Hope Kitchen',
+        organization_type: 'restaurant',
+      }),
+      'Hope Kitchen'
+    )
+    assert.equal(
+      formatTrustBadgeText({
+        avg_rating: 4.8,
+        rating_count: 10,
+        reliability_pct: 95,
+      }),
+      '⭐ 4.8 (10) · 95% reliable'
+    )
+    assert.equal(
+      formatTrustBadgeText({
+        avg_rating: null,
+        rating_count: 0,
+        reliability_pct: null,
+      }),
+      'New member'
+    )
   })
 })

@@ -190,6 +190,7 @@ erDiagram
         text display_name
         text organization_name
         text organization_type
+        text bio
         boolean is_verified
         timestamptz updated_at
     }
@@ -246,6 +247,22 @@ erDiagram
         uuid reported_by FK
         text reason
         text details
+        timestamptz created_at
+    }
+
+    LISTING_RATINGS {
+        uuid id PK
+        uuid listing_id FK
+        uuid rater_id FK
+        uuid ratee_id FK
+        int score
+        text comment
+        timestamptz created_at
+    }
+
+    USER_BLOCKS {
+        uuid blocker_id PK
+        uuid blocked_id PK
         timestamptz created_at
     }
 
@@ -400,7 +417,7 @@ flowchart LR
 
     subgraph CI["GitHub Actions — ubuntu-latest / Node 22"]
         L["🔍 ESLint\neslint ."]
-        T["🧪 Unit & Component Tests\n34 / 34 ✅"]
+        T["🧪 Unit & Component Tests\n36 / 36 ✅"]
         ML["🤖 ML Eval\nMacro-F1 · PII · Safety · AUC · Brier"]
         TC["📐 Typecheck\ntsc -b --noEmit"]
         B["📦 Build\nvite build"]
@@ -456,7 +473,8 @@ food-rescue/
 │   │   ├── PickupChatPanel.tsx   # Poster ↔ Claimant messaging + quick chips
 │   │   ├── PickupDetailsPanel.tsx# Pickup instructions view
 │   │   ├── PostListingForm.tsx   # New listing form + AI autofill + safety/photo checks
-│   │   ├── ProfileModal.tsx      # User profile editor
+│   │   ├── ProfileModal.tsx      # User profile editor & blocked users
+│   │   ├── PublicProfileModal.tsx# Community profile, reliability & blocking
 │   │   ├── RealtimeBanner.tsx    # Realtime status + notification toggle
 │   │   ├── ResetPasswordModal.tsx# Password recovery
 │   │   └── ThemeToggle.tsx       # Light/dark theme switcher
@@ -491,7 +509,8 @@ food-rescue/
 │   │   ├── mapProjection.ts      # Lat/lng → viewport pixel projection
 │   │   ├── phone.ts              # E.164 phone validation
 │   │   ├── smartRescue.ts        # ML heuristics, safety guard & impact analytics
-│   │   └── telemetry.ts          # PII-scrubbed event logging
+│   │   ├── telemetry.ts          # PII-scrubbed event logging
+│   │   └── trust.ts              # Public profile & reliability badge formatters
 │   │
 │   ├── App.tsx                   # Root component, view routing
 │   ├── main.tsx                  # React entry point
@@ -506,7 +525,8 @@ food-rescue/
 │   │   ├── 20261125000100_lifecycle_reports_and_geocache.sql
 │   │   ├── 20261125000200_edit_chat_and_rate_limits.sql
 │   │   ├── 20261125000300_safety_profiles_and_handoff_pin.sql
-│   │   └── 20261125000400_harden_handoff_limits_and_rates.sql
+│   │   ├── 20261125000400_harden_handoff_limits_and_rates.sql
+│   │   └── 20261125000500_trust_reputation_ratings_and_blocks.sql
 │   └── 📂 tests/
 │       └── rls_and_concurrency.test.sql
 │
@@ -515,8 +535,8 @@ food-rescue/
 │   └── eval-ml.mjs               # Offline ML calibration script
 │
 ├── 📂 tests/
-│   ├── unit.test.ts              # 25 unit tests across 13 suites
-│   ├── components.test.tsx       # 9 SSR render tests
+│   ├── unit.test.ts              # 26 unit tests across 14 suites
+│   ├── components.test.tsx       # 10 SSR render tests
 │   └── ml-eval.json              # Golden dataset for ML eval
 │
 ├── 📂 docs/
@@ -698,6 +718,7 @@ supabase db push --project-ref your-project-ref
 | 2 | `20261125000200_edit_chat_and_rate_limits.sql` | `listing_messages`, `edit_listing`, rate-limit trigger |
 | 3 | `20261125000300_safety_profiles_and_handoff_pin.sql` | `profiles`, dietary/allergen columns, PIN handoff RPCs |
 | 4 | `20261125000400_harden_handoff_limits_and_rates.sql` | Private `listing_handoff_pins` vault, attempt lockout, chat & Edge Function rate limits |
+| 5 | `20261125000500_trust_reputation_ratings_and_blocks.sql` | Public profile bio/stats, post-pickup `listing_ratings`, `user_blocks`, verified post cap (25) |
 
 ### RLS Policy Pattern
 
@@ -787,7 +808,7 @@ The `vercel.json` already configures:
 
 ```bash
 npm run lint       # ESLint (TypeScript + React Hooks rules)
-npm test           # 25 unit + 9 component SSR tests (34 total)
+npm run test           # 26 unit + 10 component SSR tests (36 total)
 npm run eval:ml    # ML calibration evaluation
 npx tsc -b --noEmit  # TypeScript strict type check
 npm run build      # Production bundle
@@ -811,7 +832,8 @@ npm audit --audit-level=high  # Dependency vulnerability scan
 | Listing filters | 2 | Filter pipeline, distance, sort |
 | Theme preference | 1 | Stored & system dark/light preference resolution |
 | Chat unread helpers | 2 | Unread count & localStorage last-seen persistence |
-| Component SSR | 9 | Header, Auth, Landing, ListingFeed privacy, ListingActions PIN role isolation, Chat badges/chips, ImpactDashboard, Map, Theme |
+| Trust & reputation | 1 | Organization labels, public names, reliability badge formatting |
+| Component SSR | 10 | Header, Auth, Landing, ListingFeed privacy, ListingActions PIN/rating, Chat badges/chips, PublicProfileModal, ImpactDashboard, Map, Theme |
 
 ### ML Evaluation Thresholds
 
@@ -843,7 +865,8 @@ npm audit --audit-level=high  # Dependency vulnerability scan
 ## 🗺️ Roadmap
 
 ### Phase 1 — Infrastructure (In Progress)
-- [x] Apply all 5 migrations (`20261125000000`–`20261125000400`) to live Supabase DB
+- [x] Apply migrations `20261125000000`–`20261125000400` to live Supabase DB
+- [ ] Apply migration `20261125000500_trust_reputation_ratings_and_blocks.sql` to live Supabase DB
 - [ ] Deploy `geocode-area` and `analyze-food-photo` Edge Functions
 - [ ] Enable `pg_cron` for automated listing archival
 - [ ] E2E tests with Playwright + axe-core a11y

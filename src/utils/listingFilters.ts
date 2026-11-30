@@ -20,6 +20,7 @@ export type FilterAndSortParams = {
   sortBy: SortOption
   userLocation: UserLocation | null
   nowMs: number
+  blockedUserIds?: ReadonlySet<string>
 }
 
 export function filterAndSortListings({
@@ -32,6 +33,7 @@ export function filterAndSortListings({
   sortBy,
   userLocation,
   nowMs,
+  blockedUserIds,
 }: FilterAndSortParams): ListingWithDistance[] {
   const searchText = search.trim().toLowerCase()
   const maxDistanceKm = distanceFilter === 'all' ? null : Number(distanceFilter)
@@ -59,6 +61,14 @@ export function filterAndSortListings({
 
   const filtered = listings.filter((listing) => {
     if (isListingExpired(listing, nowMs)) {
+      return false
+    }
+
+    if (
+      blockedUserIds &&
+      listing.posted_by !== userId &&
+      blockedUserIds.has(listing.posted_by)
+    ) {
       return false
     }
 
